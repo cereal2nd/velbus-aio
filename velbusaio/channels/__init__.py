@@ -13,6 +13,7 @@ from velbusaio.channels.edgelit import (
     EdgeLitFeedbackSlow,
     EdgeLitFeedbackSteady,
 )
+from velbusaio.channels.led_pwm import LedPwmRgb, LedPwmRgbw
 from velbusaio.channels.relay import Relay
 from velbusaio.channels.sensor_number import SensorNumber
 from velbusaio.channels.temperature import Temperature
@@ -33,6 +34,8 @@ __all__ = [
     "EdgeLitFeedbackFast",
     "EdgeLitFeedbackSlow",
     "EdgeLitFeedbackSteady",
+    "LedPwmRgb",
+    "LedPwmRgbw",
     "Relay",
     "Sensor",
     "SensorNumber",

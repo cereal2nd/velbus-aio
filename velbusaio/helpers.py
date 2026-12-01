@@ -75,6 +75,25 @@ def handle_match(
     return result
 
 
+def get_property_spec_key_map() -> dict[str, str]:
+    """Return a mapping of property names to module-spec property keys.
+
+    Both the spec key (e.g. ``psu_current_1``) and the display ``Name`` from the
+    module spec (e.g. ``Power Supply 1 Current``) map to the same spec key so
+    entity-registry migration can resolve ``original_name`` from any velbus-aio era.
+    """
+    spec_path = importlib.resources.files("velbusaio").joinpath("module_spec")
+    mapping: dict[str, str] = {}
+    for spec_file in spec_path.iterdir():
+        if not spec_file.is_file() or not spec_file.name.endswith(".json"):
+            continue
+        data = json.loads(spec_file.read_text())
+        for key, prop_data in data.get("Properties", {}).items():
+            for name in (key, prop_data.get("Name", key)):
+                mapping.setdefault(name, key)
+    return mapping
+
+
 def get_property_key_map() -> dict[str, str]:
     """Return a mapping of every property name ever used to its class name.
 

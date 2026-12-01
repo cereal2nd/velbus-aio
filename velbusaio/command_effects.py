@@ -108,6 +108,14 @@ class SelectProgram:
 
 
 @dataclass(frozen=True)
+class SetLedPwmColor:
+    """PUT LedPwmColor on a VMB4LEDPWM logical channel (Signum Manager)."""
+
+    channel: int
+    payload: dict[str, object]
+
+
+@dataclass(frozen=True)
 class SetEdgeColorProperty:
     """PUT an EdgeColor* Signum property (module or channel thing)."""
 
@@ -129,6 +137,7 @@ CommandEffect = (
     | TempSetHvac
     | SelectProgram
     | SetEdgeColorProperty
+    | SetLedPwmColor
 )
 
 

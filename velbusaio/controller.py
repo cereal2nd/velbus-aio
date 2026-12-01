@@ -29,6 +29,7 @@ from velbusaio.channels import (
     Temperature,
 )
 from velbusaio.channels.edgelit import EdgeLitAmbient, EdgeLitFeedbackBase
+from velbusaio.channels.led_pwm import LedPwmColorBase
 from velbusaio.config import ConfigParameter
 from velbusaio.exceptions import VelbusConnectionFailed
 from velbusaio.handler import PacketHandler
@@ -446,8 +447,19 @@ class Velbus:
         return self._get_all("select")
 
     def get_all_light(self) -> list[Dimmer]:
-        """Get all light devices."""
-        return self._get_all("light")
+        """Get all light devices (physical dimmers only)."""
+        return [c for c in self._get_all("light") if isinstance(c, Dimmer)]
+
+    def get_all_led_pwm_light(self) -> list[t.Any]:
+        """Get logical RGB/RGBW channels on VMB4LEDPWM-20 modules."""
+        result: list[t.Any] = []
+        for mod in self.get_modules().values():
+            result.extend(
+                item
+                for item in mod.get_led_pwm_items().values()
+                if isinstance(item, LedPwmColorBase)
+            )
+        return result
 
     def get_all_edge_lit(self) -> list[t.Any]:
         """Get ambient and feedback edge-lit items."""

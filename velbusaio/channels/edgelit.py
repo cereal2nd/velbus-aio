@@ -50,9 +50,10 @@ class EdgeLitAmbient(Property):
         writer: Callable[[Message], Awaitable[None]],
         *,
         edge: AmbientEdge,
+        property_key: str | None = None,
     ) -> None:
         """Initialize ambient edge color for one panel side."""
-        super().__init__(module, name, writer)
+        super().__init__(module, name, writer, property_key=property_key)
         assert edge in AMBIENT_PALETTE_INDEX
         self._edge_lit = edge
         self._red = 0
@@ -180,7 +181,7 @@ class EdgeLitFeedbackBase(Channel):
             button_channel,
             name,
             False,
-            True,
+            False,
             writer,
             module.get_address(),
         )
@@ -196,6 +197,10 @@ class EdgeLitFeedbackBase(Channel):
     def get_channel_number(self) -> int:
         """Return linked push-button channel number."""
         return self._button_channel
+
+    def is_sub_device(self) -> bool:
+        """Feedback edge colors live on the module device, not per button."""
+        return False
 
     def get_categories(self) -> list[str]:
         """Return entity categories for Home Assistant discovery."""

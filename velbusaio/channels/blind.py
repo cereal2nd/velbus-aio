@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import velbusaio.channels as _channels_pkg
 from velbusaio.channels._command import _command_message
+from velbusaio.channels._force_inhibit import ForceInhibitSupport
 from velbusaio.channels.base import Channel
+from velbusaio.config import ConfigParameter
 
 
-class Blind(Channel):
+class Blind(ForceInhibitSupport, Channel):
     """A blind channel."""
 
     _state: int | None = None
@@ -84,3 +86,12 @@ class Blind(Channel):
         setattr(msg, "channel", self._num)
         setattr(msg, "position", position)
         await self._writer(msg)
+
+    def get_config_parameters(self) -> list[ConfigParameter]:
+        """Return discoverable CONFIG parameters for this blind channel."""
+        return self.get_force_inhibit_config_parameters(
+            forced_on_key="forced_up",
+            forced_off_key="forced_down",
+            forced_on_label="Forced up",
+            forced_off_label="Forced down",
+        )

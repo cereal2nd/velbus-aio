@@ -11,12 +11,16 @@ from typing import TYPE_CHECKING, Any, cast
 import anyio
 
 from velbusaio import channels as channels_module, properties as properties_module
-from velbusaio.bus.manager.channel_remap import remap_channel_number
+from velbusaio.bus.manager.channel_slots import (
+    detect_led_pwm_mode_from_signum,
+    resolve_signum_channel_slot,
+)
 from velbusaio.channels import ButtonCounter, Channel, Dimmer
 from velbusaio.channels.edgelit import build_feedback_channels
 from velbusaio.command_registry import commandRegistry, instantiate_command
 from velbusaio.const import PRIORITY_LOW
 from velbusaio.helpers import keys_exists
+from velbusaio.led_pwm import apply_led_pwm_layout, refresh_led_pwm_layout
 from velbusaio.messages.channel_name_request import (
     COMMAND_CODE as CHANNEL_NAME_REQUEST_COMMAND_CODE,
 )
@@ -132,16 +136,25 @@ class ModuleScanMixin(ModuleMixinState):
         await self._load_default_channels()
         await self._load_properties()
         await self._load_edge_lit()
+        await self._load_led_pwm()
+        if self._data.get("LedPwm"):
+            mode = detect_led_pwm_mode_from_signum(signum_channels)
+            await apply_led_pwm_layout(self, mode)
         for ch_data in signum_channels:
-            chan_num = remap_channel_number(self.get_type(), int(ch_data["channelId"]))
-            if chan_num not in self._channels:
+            chan_num = resolve_signum_channel_slot(self.get_type(), ch_data)
+            if chan_num is None:
+                continue
+            target = self._led_pwm_items.get(chan_num) or self._channels.get(chan_num)
+            if target is None:
                 continue
             name = ch_data.get("name")
             if isinstance(name, str) and name:
-                self._channels[chan_num].set_name(name)
-            self._channels[chan_num].set_loaded(True)
+                target.set_name(name)
+            target.set_loaded(True)
         for chan in self._channels.values():
             chan.set_loaded(True)
+        for item in self._led_pwm_items.values():
+            item.set_loaded(True)
         self.loaded = True
         self._is_loading = False
         await self._trigger_load_finished_callbacks()
@@ -157,6 +170,7 @@ class ModuleScanMixin(ModuleMixinState):
         await self._load_edge_lit()
         if self._memory is not None:
             self._memory.seed_from_vlp_hex(vlp_data.get_memory())
+        await self._refresh_led_pwm_eeprom()
         for chan in self._channels.values():
             chan.set_loaded(True)
         self.loaded = True
@@ -175,6 +189,7 @@ class ModuleScanMixin(ModuleMixinState):
         await self._load_default_channels()
         await self._load_properties()
         await self._load_edge_lit()
+        await self._load_led_pwm()
 
         # load the data from memory ( the stuff that we need)
         if "name" in cache and isinstance(cache["name"], str) and cache["name"] != "":
@@ -364,6 +379,30 @@ class ModuleScanMixin(ModuleMixinState):
                 elif isinstance(memory_part, str):
                     await self._request_memory_name_blocks(memory_part)
 
+    async def _load_led_pwm(self) -> None:
+        """Prepare logical RGB/RGBW items (layout applied after EEPROM/manager)."""
+        if not self._data.get("LedPwm"):
+            self._led_pwm_items = {}
+            self._led_pwm_mode = "four_dimmer"
+            return
+        await refresh_led_pwm_layout(self)
+
+    async def _refresh_led_pwm_eeprom(self) -> None:
+        """Read device-type bytes and refresh LED PWM channel layout."""
+        spec = self._data.get("LedPwm")
+        if not spec or self._memory is None:
+            return
+        for addr_hex in (spec.get("DeviceTypeAddress") or {}).values():
+            try:
+                await self._memory.read_byte(int(str(addr_hex), 16))
+            except OSError:
+                self._log.debug(
+                    "LED PWM device-type read failed at %s on module %s",
+                    addr_hex,
+                    self._address,
+                )
+        await refresh_led_pwm_layout(self)
+
     async def _load_edge_lit(self) -> None:
         """Create synthetic edge-lit feedback channel items from module spec."""
         edge_lit = self._data.get("EdgeLit")
@@ -410,6 +449,7 @@ class ModuleScanMixin(ModuleMixinState):
                 module=self,
                 name=prop_data.get("Name", prop),
                 writer=self._writer,
+                property_key=prop,
                 **extra,
             )
 

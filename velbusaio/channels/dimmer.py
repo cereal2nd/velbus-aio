@@ -6,14 +6,16 @@ from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 
 from velbusaio.channels._command import _command_message
+from velbusaio.channels._force_inhibit import ForceInhibitSupport
 from velbusaio.channels.base import Channel
+from velbusaio.config import ConfigParameter
 from velbusaio.message import Message
 
 if TYPE_CHECKING:
     from velbusaio.module import Module
 
 
-class Dimmer(Channel):
+class Dimmer(ForceInhibitSupport, Channel):
     """A Dimmer channel."""
 
     _state: int = 0
@@ -38,6 +40,8 @@ class Dimmer(Channel):
 
     def get_categories(self) -> list[str]:
         """Return the categories for this channel."""
+        if self.is_hidden():
+            return []
         return ["light"]
 
     def is_on(self) -> bool:
@@ -65,3 +69,7 @@ class Dimmer(Channel):
         setattr(msg, "dimmer_transitiontime", int(transitiontime))
         setattr(msg, "dimmer_channels", [self._num])
         await self._writer(msg)
+
+    def get_config_parameters(self) -> list[ConfigParameter]:
+        """Return discoverable CONFIG parameters for this dimmer channel."""
+        return self.get_force_inhibit_config_parameters()

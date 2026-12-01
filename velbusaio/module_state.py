@@ -32,6 +32,8 @@ class ModuleMixinState:
     _channels: dict[int, Channel]
     _properties: dict[str, Property]
     _edge_lit_items: dict[int, Channel]
+    _led_pwm_items: dict[int, Channel]
+    _led_pwm_mode: str
     _memory: MemoryBackend | None
     _temp_settings: TemperatureSettings | None
     loaded: bool
@@ -73,4 +75,52 @@ class ModuleMixinState:
 
     async def _update_channel(self, channel: int, updates: dict[str, Any]) -> None:
         """Implemented on :class:`~velbusaio.module_handlers.ModuleMessageHandlersMixin`."""
+        raise NotImplementedError
+
+    async def update_channel(self, channel: int, updates: dict[str, Any]) -> None:
+        """Implemented on :class:`~velbusaio.module.Module`."""
+        raise NotImplementedError
+
+    def get_address(self) -> int:
+        """Implemented on :class:`~velbusaio.module.Module`."""
+        raise NotImplementedError
+
+    def get_memory(self) -> MemoryBackend | None:
+        """Implemented on :class:`~velbusaio.module.Module`."""
+        raise NotImplementedError
+
+    def get_build(self) -> str | None:
+        """Implemented on :class:`~velbusaio.module.Module`."""
+        raise NotImplementedError
+
+    def get_channels(self) -> dict[int, Channel]:
+        """Implemented on :class:`~velbusaio.module.Module`."""
+        raise NotImplementedError
+
+    def get_channel_writer(self) -> Callable[[Message], Awaitable[None]]:
+        """Implemented on :class:`~velbusaio.module.Module`."""
+        raise NotImplementedError
+
+    def get_module_spec(self) -> dict[str, Any]:
+        """Implemented on :class:`~velbusaio.module.Module`."""
+        raise NotImplementedError
+
+    def get_led_pwm_items(self) -> dict[int, Channel]:
+        """Implemented on :class:`~velbusaio.module.Module`."""
+        raise NotImplementedError
+
+    def get_led_pwm_mode(self) -> str:
+        """Implemented on :class:`~velbusaio.module.Module`."""
+        raise NotImplementedError
+
+    def reset_led_pwm_items(self) -> None:
+        """Implemented on :class:`~velbusaio.module.Module`."""
+        raise NotImplementedError
+
+    def register_led_pwm_item(self, slot: int, item: Channel) -> None:
+        """Implemented on :class:`~velbusaio.module.Module`."""
+        raise NotImplementedError
+
+    def set_led_pwm_mode(self, mode: str) -> None:
+        """Implemented on :class:`~velbusaio.module.Module`."""
         raise NotImplementedError

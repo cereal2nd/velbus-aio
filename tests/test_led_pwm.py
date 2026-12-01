@@ -1,0 +1,151 @@
+"""Unit tests for VMB4LEDPWM mode detection and 0xA5 parsing."""
+
+from __future__ import annotations
+
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from velbusaio.channels.led_pwm import LedPwmRgb, LedPwmRgbw
+from velbusaio.led_pwm import (
+    RGB_SLOT,
+    RGBW_SLOT,
+    detect_led_pwm_mode,
+    handle_dim_value_status,
+    merge_dim_value_rgb_update,
+)
+from velbusaio.messages.dali_dim_value_status import DimValueStatus
+
+_LED_PWM_SPEC = {
+    "LedPwm": {
+        "MinBuild": "2523",
+        "DeviceTypeAddress": {
+            "01": "066C",
+            "02": "06D0",
+            "03": "0734",
+            "04": "0798",
+        },
+        "DeviceTypes": {
+            "LedModule": 0,
+            "RgbControl": 1,
+            "RgbwControl": 2,
+        },
+        "Modes": {
+            "four_dimmer": {
+                "match": {
+                    "01": "LedModule",
+                    "02": "LedModule",
+                    "03": "LedModule",
+                    "04": "LedModule",
+                },
+                "expose": [1, 2, 3, 4],
+            },
+            "rgb_dimmer": {
+                "match": {"01": "RgbControl", "04": "LedModule"},
+                "expose": [4],
+                "logical": {
+                    "rgb": {"slot": 5, "busChannel": 1, "components": [1, 2, 3]},
+                },
+            },
+            "rgbw": {
+                "match": {"01": "RgbwControl"},
+                "expose": [],
+                "logical": {
+                    "rgbw": {
+                        "slot": 6,
+                        "busChannel": 1,
+                        "components": [1, 2, 3, 4],
+                    },
+                },
+            },
+        },
+        "LogicalSlots": {
+            "rgb": {"Type": "LedPwmRgb", "Name": "RGB"},
+            "rgbw": {"Type": "LedPwmRgbw", "Name": "RGBW"},
+        },
+    }
+}
+
+
+def _module_with_led_pwm(memory: dict[int, int]) -> MagicMock:
+    mod = MagicMock()
+    mod.get_module_spec.return_value = _LED_PWM_SPEC
+    mod.get_build.return_value = "2524"
+    mem = MagicMock()
+    mem.cache = memory
+    mod.get_memory.return_value = mem
+    return mod
+
+
+class TestLedPwmModeDetection:
+    def test_four_dimmer_mode(self) -> None:
+        memory = {0x066C: 0, 0x06D0: 0, 0x0734: 0, 0x0798: 0}
+        mod = _module_with_led_pwm(memory)
+        assert detect_led_pwm_mode(mod) == "four_dimmer"
+
+    def test_rgb_dimmer_mode(self) -> None:
+        memory = {0x066C: 1, 0x0798: 0}
+        mod = _module_with_led_pwm(memory)
+        assert detect_led_pwm_mode(mod) == "rgb_dimmer"
+
+    def test_rgbw_mode(self) -> None:
+        memory = {0x066C: 2}
+        mod = _module_with_led_pwm(memory)
+        assert detect_led_pwm_mode(mod) == "rgbw"
+
+    def test_old_build_forces_four_dimmer(self) -> None:
+        memory = {0x066C: 2}
+        mod = _module_with_led_pwm(memory)
+        mod.get_build.return_value = "2510"
+        assert detect_led_pwm_mode(mod) == "four_dimmer"
+
+
+class TestMergeRgbUpdate:
+    def test_no_change_byte(self) -> None:
+        channel = MagicMock()
+        channel._red = 10
+        channel._green = 20
+        channel._blue = 30
+        channel._white = 5
+        out = merge_dim_value_rgb_update(
+            channel, red=255, green=40, blue=255, white=255
+        )
+        assert out["red"] == 10
+        assert out["green"] == 40
+        assert out["blue"] == 30
+        assert out["white"] == 5
+
+
+@pytest.mark.asyncio
+class TestDimValueStatusParsing:
+    async def test_rgbw_packet(self) -> None:
+        mod = MagicMock()
+        mod.get_led_pwm_mode.return_value = "rgbw"
+        writer = AsyncMock()
+        item = LedPwmRgbw(MagicMock(), RGBW_SLOT, "RGBW", writer, 0x11, bus_channel=1)
+        mod.get_led_pwm_items.return_value = {RGBW_SLOT: item}
+
+        msg = DimValueStatus()
+        msg.channel = 1
+        msg.dim_values = [100, 50, 25, 10]
+
+        await handle_dim_value_status(mod, msg)
+        assert item.get_rgb() == (100, 50, 25)
+        assert item._white == 10
+        assert item.is_on() is True
+
+    async def test_rgb_packet(self) -> None:
+        mod = MagicMock()
+        mod.get_led_pwm_mode.return_value = "rgb_dimmer"
+        mod.update_channel = AsyncMock()
+        writer = AsyncMock()
+        item = LedPwmRgb(MagicMock(), RGB_SLOT, "RGB", writer, 0x11, bus_channel=1)
+        mod.get_led_pwm_items.return_value = {RGB_SLOT: item}
+
+        msg = DimValueStatus()
+        msg.channel = 1
+        msg.dim_values = [10, 20, 30]
+
+        await handle_dim_value_status(mod, msg)
+        assert item.get_rgb() == (10, 20, 30)
+        assert item.is_on() is True

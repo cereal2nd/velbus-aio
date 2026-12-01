@@ -1,6 +1,6 @@
 """Tests for helper functions."""
 
-from velbusaio.helpers import get_property_key_map
+from velbusaio.helpers import get_property_key_map, get_property_spec_key_map
 
 
 def test_get_property_key_map_known_entries() -> None:
@@ -22,3 +22,12 @@ def test_get_property_key_map_includes_spec_keys_and_display_names() -> None:
     assert len(mapping) > 0
     assert mapping.get("selected_program") == "SelectedProgram"
     assert mapping.get("Selected program") == "SelectedProgram"
+
+
+def test_get_property_spec_key_map_psu_entries() -> None:
+    """Test that PSU display names resolve to distinct module-spec keys."""
+    mapping = get_property_spec_key_map()
+    assert mapping.get("psu_current_1") == "psu_current_1"
+    assert mapping.get("Power Supply 1 Current") == "psu_current_1"
+    assert mapping.get("Power Supply 2 Current") == "psu_current_2"
+    assert mapping.get("Power Supply Output Current") == "psu_current_out"

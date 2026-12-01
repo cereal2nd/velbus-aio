@@ -43,6 +43,7 @@ class Channel(BaseItem):
             self._is_loaded = False
         self._address = address
         self._name_parts: dict[int, str] = {}
+        self._hidden = False
 
     def get_identifier(self) -> str:
         """Return the identifier of the entity."""
@@ -71,6 +72,14 @@ class Channel(BaseItem):
     def is_loaded(self) -> bool:
         """Is this channel loaded."""
         return self._is_loaded
+
+    def is_hidden(self) -> bool:
+        """Return whether this channel is hidden (e.g. PWM merged into RGB)."""
+        return self._hidden
+
+    def set_hidden(self, hidden: bool) -> None:
+        """Mark channel hidden from discovery."""
+        self._hidden = hidden
 
     def is_counter_channel(self) -> bool:
         """Return if this channel is a counter channel."""

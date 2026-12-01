@@ -13,6 +13,11 @@ from velbusaio.channels import (
     Temperature as TemperatureChannelType,
 )
 from velbusaio.helpers import handle_match, keys_exists
+from velbusaio.led_pwm import (
+    handle_dim_value_status,
+    led_pwm_device_type_addresses,
+    refresh_led_pwm_layout,
+)
 from velbusaio.memory import join_address
 from velbusaio.message import Message
 from velbusaio.messages.blind_status import (
@@ -504,7 +509,16 @@ class ModuleMessageHandlersMixin(ModuleMixinState):
     ) -> None:
         """Handle dimmer status messages."""
         channel = self._translate_channel_name(message.channel)
-        await self._update_channel(channel, {"state": message.cur_dimmer_state()})
+        updates: dict[str, object] = {"state": message.cur_dimmer_state()}
+        if isinstance(message, DimmerChannelStatusMessage):
+            updates.update(
+                {
+                    "inhibit": message.is_inhibited(),
+                    "forced_on": message.is_forced_on(),
+                    "disabled": message.is_disabled(),
+                }
+            )
+        await self._update_channel(channel, updates)
 
     async def _handle_slider_status(self, message: SliderStatusMessage) -> None:
         """Handle slider status messages."""
@@ -557,6 +571,9 @@ class ModuleMessageHandlersMixin(ModuleMixinState):
 
     async def _handle_dim_value_status(self, message: DimValueStatus) -> None:
         """Handle dim value status messages."""
+        if self.get_type() == 0x06 and self._data.get("LedPwm"):
+            await handle_dim_value_status(self, message)
+            return
         for offset, dim_value in enumerate(message.dim_values):
             channel = message.channel + offset
             await self._update_channel(channel, {"state": dim_value})
@@ -593,6 +610,10 @@ class ModuleMessageHandlersMixin(ModuleMixinState):
         self._got_status.set()
 
     async def _update_channel(self, channel: int, updates: dict[str, Any]) -> None:
+        item = self.get_led_pwm_items().get(channel)
+        if item is not None:
+            await item.update(updates)
+            return
         try:
             await self._channels[channel].update(updates)
         except KeyError:
@@ -660,6 +681,10 @@ class ModuleMessageHandlersMixin(ModuleMixinState):
     async def _process_memory_data_message(self, message: MemoryDataMessage) -> None:
         if self._memory is not None:
             self._memory.feed_message(message)
+        if self._data.get("LedPwm"):
+            addr_int = join_address(message.high_address, message.low_address)
+            if addr_int in led_pwm_device_type_addresses(self):
+                await refresh_led_pwm_layout(self)
         addr_int = join_address(message.high_address, message.low_address)
         addr = f"{message.high_address:02X}{message.low_address:02X}"
         if "Memory" not in self._data:

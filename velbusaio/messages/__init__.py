@@ -81,6 +81,7 @@ from velbusaio.messages.restore_dimmer import RestoreDimmerMessage
 from velbusaio.messages.select_program import SelectProgramMessage
 from velbusaio.messages.sensor_temp_request import SensorTempRequest
 from velbusaio.messages.sensor_temperature import SensorTemperatureMessage
+from velbusaio.messages.set_color import SetColorMessage
 from velbusaio.messages.set_date import SetDate
 from velbusaio.messages.set_daylight_saving import SetDaylightSaving
 from velbusaio.messages.set_dimmer import SetDimmerMessage
@@ -189,6 +190,7 @@ __all__ = [
     "SensorRawMessage",
     "SensorTempRequest",
     "SensorTemperatureMessage",
+    "SetColorMessage",
     "SetDate",
     "SetDaylightSaving",
     "SetDimmerMessage",

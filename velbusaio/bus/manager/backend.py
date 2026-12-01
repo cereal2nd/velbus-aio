@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from aiohttp import ClientSession
 
+from velbusaio.bus.manager.channel_slots import resolve_signum_channel_slot
 from velbusaio.bus.manager.client import ManagerClient
 from velbusaio.bus.manager.commands import ManagerCommandTranslator
 from velbusaio.bus.manager.effects import apply_command_effect
@@ -18,7 +19,6 @@ from velbusaio.bus.manager.mapping import (
     map_module_properties,
     map_properties_to_update,
     parse_build_number,
-    remap_channel_number,
 )
 from velbusaio.channels import Dimmer
 from velbusaio.command_effects import CommandEffect
@@ -345,12 +345,16 @@ class ManagerBackend:
                 module_things[addr] = str(actor["id"])
                 await module.load_from_manager(actor.get("channels", []))
                 for ch in actor.get("channels", []):
-                    channel_id = remap_channel_number(module_type, int(ch["channelId"]))
+                    channel_id = resolve_signum_channel_slot(module_type, ch)
+                    if channel_id is None:
+                        continue
                     thing_id = str(ch["id"])
                     channel_things[(addr, channel_id)] = thing_id
                     thing_channels[thing_id] = (addr, channel_id)
                     props = ch.get("properties") or {}
                     chan = module.get_channels().get(channel_id)
+                    if chan is None:
+                        chan = module.get_led_pwm_items().get(channel_id)
                     if chan is not None and props:
                         updates = map_properties_to_update(chan, props)
                         if updates:
@@ -427,6 +431,8 @@ class ManagerBackend:
             if module is None:
                 return
             chan = module.get_channels().get(channel_num)
+            if chan is None:
+                chan = module.get_led_pwm_items().get(channel_num)
             if chan is None:
                 return
             updates = map_properties_to_update(chan, payload)

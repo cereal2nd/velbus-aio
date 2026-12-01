@@ -21,6 +21,18 @@ if TYPE_CHECKING:
 class Property(BaseItem):
     """Base class for module-level properties."""
 
+    def __init__(
+        self,
+        module: Module,
+        name: str,
+        writer: Callable[[Message], Awaitable[None]],
+        *,
+        property_key: str | None = None,
+    ) -> None:
+        """Initialize a module property."""
+        super().__init__(module, name, writer)
+        self._property_key = property_key
+
     def get_channel_number(self) -> int:
         """Return the channel number of this property (always 0)."""
         return 0
@@ -51,7 +63,9 @@ class Property(BaseItem):
         return ["measurement"]
 
     def get_property_key(self) -> str:
-        """Return a stable, type-unique key for use in unique_id generation."""
+        """Return a stable key for use in unique_id generation."""
+        if self._property_key is not None:
+            return self._property_key
         return type(self).__name__
 
 
@@ -59,10 +73,15 @@ class PSUPower(Property):
     """PSU Power property."""
 
     def __init__(
-        self, module: Module, name: str, writer: Callable[[Message], Awaitable[None]]
-    ):
+        self,
+        module: Module,
+        name: str,
+        writer: Callable[[Message], Awaitable[None]],
+        *,
+        property_key: str | None = None,
+    ) -> None:
         """Initialize PSU power property with per-instance current value."""
-        super().__init__(module, name, writer)
+        super().__init__(module, name, writer, property_key=property_key)
         self._cur: float = 0.0
 
     def get_state(self) -> float:
@@ -126,10 +145,15 @@ class SelectedProgram(Property):
     """A selected program property."""
 
     def __init__(
-        self, module: Module, name: str, writer: Callable[[Message], Awaitable[None]]
-    ):
+        self,
+        module: Module,
+        name: str,
+        writer: Callable[[Message], Awaitable[None]],
+        *,
+        property_key: str | None = None,
+    ) -> None:
         """Initialize Selected Program property with per-instance current value."""
-        super().__init__(module, name, writer)
+        super().__init__(module, name, writer, property_key=property_key)
         self._selected_program_str: str | None = None
 
     def get_categories(self) -> list[str]:
@@ -164,10 +188,15 @@ class LightValue(Property):
     """Light value property."""
 
     def __init__(
-        self, module: Module, name: str, writer: Callable[[Message], Awaitable[None]]
-    ):
+        self,
+        module: Module,
+        name: str,
+        writer: Callable[[Message], Awaitable[None]],
+        *,
+        property_key: str | None = None,
+    ) -> None:
         """Initialize light value property with per-instance current value."""
-        super().__init__(module, name, writer)
+        super().__init__(module, name, writer, property_key=property_key)
         self._cur: float = 0.0
 
     def get_state(self) -> float:
@@ -187,10 +216,15 @@ class BusErrorTx(Property):
     """Bus Error Transmit property."""
 
     def __init__(
-        self, module: Module, name: str, writer: Callable[[Message], Awaitable[None]]
-    ):
+        self,
+        module: Module,
+        name: str,
+        writer: Callable[[Message], Awaitable[None]],
+        *,
+        property_key: str | None = None,
+    ) -> None:
         """Initialize Bus Error Transmit property with per-instance current value."""
-        super().__init__(module, name, writer)
+        super().__init__(module, name, writer, property_key=property_key)
         self._cur: int = 0
 
     def get_state(self) -> float:

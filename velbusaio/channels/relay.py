@@ -2,20 +2,17 @@
 
 from __future__ import annotations
 
-import velbusaio.channels as _channels_pkg
 from velbusaio.channels._command import _command_message
+from velbusaio.channels._force_inhibit import ForceInhibitSupport
 from velbusaio.channels.base import Channel
 from velbusaio.config import ConfigParameter
 
 
-class Relay(Channel):
+class Relay(ForceInhibitSupport, Channel):
     """A Relay channel."""
 
     _on: bool | None = None
     _enabled = True
-    _inhibit = False
-    _forced_on = False
-    _forced_off = False
     _disabled = False
 
     def get_categories(self) -> list[str]:
@@ -28,33 +25,9 @@ class Relay(Channel):
         """Return if this relay is on."""
         return self._on
 
-    def is_inhibit(self) -> bool:
-        """Return if this relay is inhibited."""
-        return self._inhibit
-
-    def is_forced_on(self) -> bool:
-        """Return if this relay is forced on."""
-        return self._forced_on
-
-    def is_forced_off(self) -> bool:
-        """Return if this relay is forced off."""
-        return self._forced_off
-
     def is_disabled(self) -> bool:
         """Return if this relay is disabled."""
         return self._disabled
-
-    def supports_inhibit(self) -> bool:
-        """Return True when inhibit / cancel-inhibit commands are available."""
-        return _channels_pkg.commandRegistry.has_command(0x16, self._module.get_type())
-
-    def supports_forced_on(self) -> bool:
-        """Return True when forced-on / cancel-forced-on commands are available."""
-        return _channels_pkg.commandRegistry.has_command(0x14, self._module.get_type())
-
-    def supports_forced_off(self) -> bool:
-        """Return True when forced-off / cancel-forced-off commands are available."""
-        return _channels_pkg.commandRegistry.has_command(0x12, self._module.get_type())
 
     async def turn_on(self) -> None:
         """Send the turn on message."""
@@ -66,33 +39,6 @@ class Relay(Channel):
         """Send the turn off message."""
         msg = _command_message(0x01, self._module, self._address)
         setattr(msg, "relay_channels", [self._num])
-        await self._writer(msg)
-
-    async def set_forced_on(self, state: bool) -> None:
-        """Set or cancel forced on."""
-        code = 0x14 if state else 0x15
-        msg = _command_message(code, self._module, self._address)
-        setattr(msg, "channel", self._num)
-        if state:
-            setattr(msg, "delay_time", 0xFFFFFF)  # Permanent
-        await self._writer(msg)
-
-    async def set_forced_off(self, state: bool) -> None:
-        """Set or cancel forced off."""
-        code = 0x12 if state else 0x13
-        msg = _command_message(code, self._module, self._address)
-        setattr(msg, "channel", self._num)
-        if state:
-            setattr(msg, "delay_time", 0xFFFFFF)  # Permanent
-        await self._writer(msg)
-
-    async def set_inhibit(self, state: bool) -> None:
-        """Set or cancel inhibit."""
-        code = 0x16 if state else 0x17
-        msg = _command_message(code, self._module, self._address)
-        setattr(msg, "channel", self._num)
-        if state:
-            setattr(msg, "delay_time", 0xFFFFFF)  # Permanent
         await self._writer(msg)
 
     async def set_name_persistent(self, name: str) -> None:
@@ -127,39 +73,7 @@ class Relay(Channel):
                 entity=False,
             ),
         ]
-        if self.supports_inhibit():
-            params.append(
-                ConfigParameter(
-                    key="inhibit",
-                    label="Inhibit",
-                    kind="bool",
-                    getter=self._get_inhibit_value,
-                    setter=self.set_inhibit,
-                    channel=self._num,
-                )
-            )
-        if self.supports_forced_on():
-            params.append(
-                ConfigParameter(
-                    key="forced_on",
-                    label="Forced on",
-                    kind="bool",
-                    getter=self._get_forced_on_value,
-                    setter=self.set_forced_on,
-                    channel=self._num,
-                )
-            )
-        if self.supports_forced_off():
-            params.append(
-                ConfigParameter(
-                    key="forced_off",
-                    label="Forced off",
-                    kind="bool",
-                    getter=self._get_forced_off_value,
-                    setter=self.set_forced_off,
-                    channel=self._num,
-                )
-            )
+        params.extend(self.get_force_inhibit_config_parameters())
         table = self.get_action_table()
         if table is not None and table.noc_address is not None:
             params.append(
@@ -178,15 +92,6 @@ class Relay(Channel):
 
     async def _get_name_value(self) -> str:
         return self.get_name()
-
-    async def _get_inhibit_value(self) -> bool:
-        return self.is_inhibit()
-
-    async def _get_forced_on_value(self) -> bool:
-        return self.is_forced_on()
-
-    async def _get_forced_off_value(self) -> bool:
-        return self.is_forced_off()
 
     async def _get_contact_value(self) -> str:
         normal_closed = await self.get_normal_closed()

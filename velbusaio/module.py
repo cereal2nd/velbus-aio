@@ -128,6 +128,8 @@ class Module(ModuleMessageHandlersMixin, ModuleScanMixin):
         self._channels: dict[int, Channel] = {}
         self._properties: dict[str, Property] = {}
         self._edge_lit_items: dict[int, Channel] = {}
+        self._led_pwm_items: dict[int, Channel] = {}
+        self._led_pwm_mode: str = "four_dimmer"
         self._memory: MemoryBackend | None = None
         self._action_tables: dict[int, ActionTable] = {}
         self._temp_settings: TemperatureSettings | None = None
@@ -378,7 +380,21 @@ class Module(ModuleMessageHandlersMixin, ModuleScanMixin):
             for item in self._edge_lit_items.values():
                 if item.get_channel_number() == channel:
                     await item.update(edge_rgb)
-        await self._update_channel(channel, updates)
+        from velbusaio.bus.manager.mapping import led_pwm_color_update  # noqa: PLC0415
+
+        led_rgb = led_pwm_color_update(updates)
+        if led_rgb and channel in self._led_pwm_items:
+            await self._led_pwm_items[channel].update(led_rgb)
+        if channel in self._channels:
+            chan = self._channels[channel]
+            pending = dict(updates)
+            cur = pending.pop("cur", None)
+            if cur is not None and isinstance(chan, TemperatureChannelType):
+                await chan.maybe_update_temperature(float(cur), 0.5)
+            elif cur is not None:
+                pending["cur"] = cur
+            if pending:
+                await self._update_channel(channel, pending)
 
     async def apply_manager_property_update(
         self, property_name: str, updates: dict[str, Any]
@@ -432,6 +448,38 @@ class Module(ModuleMessageHandlersMixin, ModuleScanMixin):
     def get_edge_lit_items(self) -> dict[int, Channel]:
         """Return synthetic edge-lit feedback items for this module."""
         return self._edge_lit_items
+
+    def get_led_pwm_items(self) -> dict[int, Channel]:
+        """Return logical VMB4LEDPWM RGB/RGBW channel items."""
+        return self._led_pwm_items
+
+    def get_led_pwm_mode(self) -> str:
+        """Return active VMB4LEDPWM channel layout mode."""
+        return self._led_pwm_mode
+
+    def set_led_pwm_mode(self, mode: str) -> None:
+        """Record active VMB4LEDPWM channel layout mode."""
+        self._led_pwm_mode = mode
+
+    def reset_led_pwm_items(self) -> None:
+        """Remove all logical RGB/RGBW channel items."""
+        self._led_pwm_items.clear()
+
+    def register_led_pwm_item(self, slot: int, item: Channel) -> None:
+        """Register a logical RGB/RGBW channel at a synthetic slot."""
+        self._led_pwm_items[slot] = item
+
+    async def update_channel(self, channel: int, updates: dict[str, Any]) -> None:
+        """Apply a state update to a physical or logical channel."""
+        await self._update_channel(channel, updates)
+
+    def get_module_spec(self) -> dict[str, Any]:
+        """Return the merged JSON module specification."""
+        return self._data
+
+    def get_channel_writer(self) -> Callable[[Message], Awaitable[None]]:
+        """Return the async writer used to send bus messages."""
+        return self._writer
 
     def get_memory(self) -> MemoryBackend | None:
         """Return the module memory backend, if initialized."""

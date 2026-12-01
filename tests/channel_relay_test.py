@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from velbusaio.channels import Relay
+from velbusaio.channels.relay import Relay
 
 
 class TestRelay:
@@ -94,7 +94,7 @@ class TestRelay:
         relay = Relay(mock_module, 1, "Relay", False, True, mock_writer, 0x01)
 
         with (
-            patch("velbusaio.channels.commandRegistry") as mock_registry,
+            patch("velbusaio.channels._force_inhibit.commandRegistry") as mock_registry,
             patch.object(relay, "get_action_table", return_value=None),
         ):
             mock_registry.has_command.side_effect = (
@@ -104,7 +104,7 @@ class TestRelay:
             assert keys == {"name", "inhibit", "forced_on", "forced_off"}
 
         with (
-            patch("velbusaio.channels.commandRegistry") as mock_registry,
+            patch("velbusaio.channels._force_inhibit.commandRegistry") as mock_registry,
             patch.object(relay, "get_action_table", return_value=None),
         ):
             mock_registry.has_command.side_effect = (
@@ -114,7 +114,7 @@ class TestRelay:
             assert keys == {"name", "forced_off"}
 
         with (
-            patch("velbusaio.channels.commandRegistry") as mock_registry,
+            patch("velbusaio.channels._force_inhibit.commandRegistry") as mock_registry,
             patch.object(relay, "get_action_table", return_value=None),
         ):
             mock_registry.has_command.return_value = False

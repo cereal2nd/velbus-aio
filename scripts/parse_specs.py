@@ -264,6 +264,42 @@ def _validate_channel_enable(path: Path, enable: Any) -> list[str]:
     return errors
 
 
+def _validate_led_pwm(path: Path, spec: dict[str, Any]) -> list[str]:
+    """Validate optional LedPwm block (VMB4LEDPWM-20)."""
+    errors: list[str] = []
+    led_pwm = spec.get("LedPwm")
+    if led_pwm is None:
+        return errors
+    if not isinstance(led_pwm, dict):
+        return [f"{path}: LedPwm must be an object"]
+    for key in ("DeviceTypeAddress", "DeviceTypes", "Modes", "LogicalSlots", "MinBuild"):
+        if key not in led_pwm:
+            errors.append(f"{path}: LedPwm missing required key {key!r}")
+    for chan_key, addr in (led_pwm.get("DeviceTypeAddress") or {}).items():
+        if _parse_hex_address(addr) is None:
+            errors.append(f"{path}: LedPwm.DeviceTypeAddress.{chan_key} invalid hex")
+    logical = led_pwm.get("LogicalSlots") or {}
+    for slot in logical.values():
+        if isinstance(slot, dict) and slot.get("Type") not in (
+            None,
+            "LedPwmRgb",
+            "LedPwmRgbw",
+        ):
+            errors.append(f"{path}: LedPwm.LogicalSlots invalid Type {slot.get('Type')!r}")
+    for mode_name, mode in (led_pwm.get("Modes") or {}).items():
+        if not isinstance(mode, dict):
+            continue
+        for logical in (mode.get("logical") or {}).values():
+            if not isinstance(logical, dict):
+                continue
+            slot = logical.get("slot")
+            if slot not in (5, 6):
+                errors.append(
+                    f"{path}: LedPwm.Modes.{mode_name} logical slot must be 5 or 6"
+                )
+    return errors
+
+
 def validate_memory_sections(path: Path, memory: Any) -> list[str]:
     """Validate optional Memory subsections (ActionTable, ChannelEnable, …)."""
     errors: list[str] = []
@@ -302,6 +338,7 @@ def validate_spec(path: Path) -> tuple[list[str], list[str]]:
     memory = spec.get("Memory")
 
     errors.extend(validate_memory_sections(path, memory))
+    errors.extend(_validate_led_pwm(path, spec))
 
     missing_channels_warned = False
     for chan_key, chan_data in channels.items():

@@ -16,6 +16,7 @@ from velbusaio.command_effects import (
     SetCurrentTemperature,
     SetEdgeColorProperty,
     SetLed,
+    SetLedPwmColor,
     SetRelay,
     TempSetHvac,
     ThermostatSetMode,
@@ -159,6 +160,13 @@ async def apply_command_effect(
         if thing_id is None:
             return
         await ctx.client.set_property(thing_id, effect.property_name, effect.payload)
+        return
+
+    if isinstance(effect, SetLedPwmColor):
+        thing_id = ctx.thing_id_for(address, effect.channel)
+        if thing_id is None:
+            return
+        await ctx.client.set_property(thing_id, "LedPwmColor", effect.payload)
         return
 
     if isinstance(effect, SetCurrentTemperature):

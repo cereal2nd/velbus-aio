@@ -36,6 +36,7 @@
     "15": "CancelForcedOn",
     "16": "Inhibit",
     "17": "CancelInhibit",
+    "1E": "SetColorMessage",
     "6A": "WriteModuleAddressAndSerialNumberMessage",
     "A5": "DimValueStatus",
     "AF": "SetDaylightSaving",
@@ -60,6 +61,68 @@
     "F9": "VeryFastBlinkingLedMessage",
     "FF": "ModuleType2Message"
   },
+  "LedPwm": {
+    "DeviceTypeAddress": {
+      "01": "066C",
+      "02": "06D0",
+      "03": "0734",
+      "04": "0798"
+    },
+    "DeviceTypes": {
+      "LedModule": 0,
+      "RgbControl": 1,
+      "RgbwControl": 2
+    },
+    "LogicalSlots": {
+      "rgb": {
+        "Name": "RGB",
+        "Type": "LedPwmRgb"
+      },
+      "rgbw": {
+        "Name": "RGBW",
+        "Type": "LedPwmRgbw"
+      }
+    },
+    "MinBuild": "2523",
+    "Modes": {
+      "four_dimmer": {
+        "expose": [1, 2, 3, 4],
+        "match": {
+          "01": "LedModule",
+          "02": "LedModule",
+          "03": "LedModule",
+          "04": "LedModule"
+        }
+      },
+      "rgb_dimmer": {
+        "expose": [4],
+        "logical": {
+          "rgb": {
+            "busChannel": 1,
+            "components": [1, 2, 3],
+            "slot": 5
+          }
+        },
+        "match": {
+          "01": "RgbControl",
+          "04": "LedModule"
+        }
+      },
+      "rgbw": {
+        "expose": [],
+        "logical": {
+          "rgbw": {
+            "busChannel": 1,
+            "components": [1, 2, 3, 4],
+            "slot": 6
+          }
+        },
+        "match": {
+          "01": "RgbwControl"
+        }
+      }
+    }
+  },
   "Memory": {
     "ActionTable": {
       "actions": "dimmer_v2",
@@ -83,6 +146,7 @@
     },
     "ModuleName": "062C-066B"
   },
+  "MemoryMapBuild": "2523",
   "Properties": {
     "selected_program": {
       "Name": "Selected program",
