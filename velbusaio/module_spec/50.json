@@ -125,6 +125,10 @@
     "F9": "VeryFastBlinkingLedMessage",
     "FF": "ModuleType2Message"
   },
+  "EdgeLit": {
+    "FeedbackButtonChannels": [1, 2],
+    "FeedbackModes": ["steady", "slow", "fast"]
+  },
   "Memory": {
     "ActionTable": {
       "actions": "input_v2",
@@ -176,6 +180,26 @@
   },
   "MemoryMapBuild": "2320",
   "Properties": {
+    "edge_ambient_bottom": {
+      "Edge": "bottom",
+      "Name": "Ambient edge bottom",
+      "Type": "EdgeLitAmbient"
+    },
+    "edge_ambient_left": {
+      "Edge": "left",
+      "Name": "Ambient edge left",
+      "Type": "EdgeLitAmbient"
+    },
+    "edge_ambient_right": {
+      "Edge": "right",
+      "Name": "Ambient edge right",
+      "Type": "EdgeLitAmbient"
+    },
+    "edge_ambient_top": {
+      "Edge": "top",
+      "Name": "Ambient edge top",
+      "Type": "EdgeLitAmbient"
+    },
     "selected_program": {
       "Name": "Selected program",
       "Type": "SelectedProgram"

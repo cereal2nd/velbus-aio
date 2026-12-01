@@ -112,12 +112,43 @@ def map_properties_to_update(
         updates["cur"] = properties["SensorValue"]
     if "Unit" in properties and isinstance(channel, ButtonCounter):
         updates["Unit"] = properties["Unit"]
+    if "EdgeColorFeedback" in properties:
+        updates.update(_edge_color_state(properties["EdgeColorFeedback"]))
     return updates
+
+
+_SIGNUM_AMBIENT_TO_SPEC: dict[str, str] = {
+    "EdgeColorBgBottom": "edge_ambient_bottom",
+    "EdgeColorBgLeft": "edge_ambient_left",
+    "EdgeColorBgTop": "edge_ambient_top",
+    "EdgeColorBgRight": "edge_ambient_right",
+}
+
+
+def _edge_color_state(value: Any) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        return {}
+    out: dict[str, Any] = {}
+    for key in ("red", "green", "blue", "brightness"):
+        if key in value:
+            out[key] = int(value[key])
+    if out.get("brightness", 0) > 0 or any(
+        out.get(c, 0) for c in ("red", "green", "blue")
+    ):
+        out["is_on"] = True
+    else:
+        out["is_on"] = False
+    return out
 
 
 def map_module_properties(module: Module, properties: dict[str, Any]) -> dict[str, Any]:
     """Map module-level Signum properties onto velbus property keys."""
     updates: dict[str, dict[str, Any]] = {}
+    for signum_key, spec_key in _SIGNUM_AMBIENT_TO_SPEC.items():
+        if signum_key in properties:
+            mapped = _edge_color_state(properties[signum_key])
+            if mapped:
+                updates[spec_key] = mapped
     if "LightSensorValue" in properties:
         updates["light_value"] = {"cur": properties["LightSensorValue"]}
     if "Program" in properties:

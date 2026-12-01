@@ -12,7 +12,8 @@ import anyio
 
 from velbusaio import channels as channels_module, properties as properties_module
 from velbusaio.bus.manager.channel_remap import remap_channel_number
-from velbusaio.channels import ButtonCounter, Dimmer
+from velbusaio.channels import ButtonCounter, Channel, Dimmer
+from velbusaio.channels.edgelit import build_feedback_channels
 from velbusaio.command_registry import commandRegistry, instantiate_command
 from velbusaio.const import PRIORITY_LOW
 from velbusaio.helpers import keys_exists
@@ -130,6 +131,7 @@ class ModuleScanMixin(ModuleMixinState):
         self._use_cache = False
         await self._load_default_channels()
         await self._load_properties()
+        await self._load_edge_lit()
         for ch_data in signum_channels:
             chan_num = remap_channel_number(self.get_type(), int(ch_data["channelId"]))
             if chan_num not in self._channels:
@@ -152,6 +154,7 @@ class ModuleScanMixin(ModuleMixinState):
         self._data["Channels"] = vlp_data.get_channels()
         await self._load_default_channels()
         await self._load_properties()
+        await self._load_edge_lit()
         if self._memory is not None:
             self._memory.seed_from_vlp_hex(vlp_data.get_memory())
         for chan in self._channels.values():
@@ -171,6 +174,7 @@ class ModuleScanMixin(ModuleMixinState):
         # load default channels
         await self._load_default_channels()
         await self._load_properties()
+        await self._load_edge_lit()
 
         # load the data from memory ( the stuff that we need)
         if "name" in cache and isinstance(cache["name"], str) and cache["name"] != "":
@@ -360,6 +364,24 @@ class ModuleScanMixin(ModuleMixinState):
                 elif isinstance(memory_part, str):
                     await self._request_memory_name_blocks(memory_part)
 
+    async def _load_edge_lit(self) -> None:
+        """Create synthetic edge-lit feedback channel items from module spec."""
+        edge_lit = self._data.get("EdgeLit")
+        if not edge_lit:
+            self._edge_lit_items = {}
+            return
+        buttons = edge_lit.get("FeedbackButtonChannels") or []
+        modes = edge_lit.get("FeedbackModes") or ["steady", "slow", "fast"]
+        self._edge_lit_items = cast(
+            "dict[int, Channel]",
+            build_feedback_channels(
+                cast("Module", self),
+                self._writer,
+                [int(ch) for ch in buttons],
+                list(modes),
+            ),
+        )
+
     async def _load_properties(self) -> None:
         """Method for per module type loading of properties."""
         if "Properties" not in self._data:
@@ -379,10 +401,16 @@ class ModuleScanMixin(ModuleMixinState):
                     getattr(self, "_address", "unknown"),
                 )
                 continue
+            extra = {
+                k.lower(): v
+                for k, v in prop_data.items()
+                if k not in ("Type", "Name", "Editable")
+            }
             self._properties[prop] = cls(
                 module=self,
                 name=prop_data.get("Name", prop),
                 writer=self._writer,
+                **extra,
             )
 
     async def _load_default_channels(self) -> None:

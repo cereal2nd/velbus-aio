@@ -28,6 +28,7 @@ from velbusaio.channels import (
     SensorNumber,
     Temperature,
 )
+from velbusaio.channels.edgelit import EdgeLitAmbient, EdgeLitFeedbackBase
 from velbusaio.config import ConfigParameter
 from velbusaio.exceptions import VelbusConnectionFailed
 from velbusaio.handler import PacketHandler
@@ -447,6 +448,23 @@ class Velbus:
     def get_all_light(self) -> list[Dimmer]:
         """Get all light devices."""
         return self._get_all("light")
+
+    def get_all_edge_lit(self) -> list[t.Any]:
+        """Get ambient and feedback edge-lit items."""
+
+        result: list[t.Any] = []
+        for mod in self.get_modules().values():
+            result.extend(
+                prop
+                for prop in mod.get_properties().values()
+                if isinstance(prop, EdgeLitAmbient)
+            )
+            result.extend(
+                item
+                for item in mod.get_edge_lit_items().values()
+                if isinstance(item, EdgeLitFeedbackBase)
+            )
+        return result
 
     def get_all_led(self) -> list[Button]:
         """Get all LED devices."""

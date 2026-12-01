@@ -107,6 +107,15 @@ class SelectProgram:
     program: int
 
 
+@dataclass(frozen=True)
+class SetEdgeColorProperty:
+    """PUT an EdgeColor* Signum property (module or channel thing)."""
+
+    property_name: str
+    payload: dict[str, object]
+    channel: int | None = None
+
+
 CommandEffect = (
     PressButton
     | SetRelay
@@ -119,6 +128,7 @@ CommandEffect = (
     | ThermostatSetMode
     | TempSetHvac
     | SelectProgram
+    | SetEdgeColorProperty
 )
 
 

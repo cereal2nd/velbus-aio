@@ -17,6 +17,9 @@ def mock_module():
     module.get_name.return_value = "Test Module Name"
     module.calc_channel_offset.return_value = 0
     module.is_connected.return_value = True
+    module.get_address.return_value = 0x01
+    module._controller = Mock()
+    module._controller.manager_backend = None
     module.on_connect = Mock()
     module.remove_on_connect = Mock()
     module.on_disconnect = Mock()

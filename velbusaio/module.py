@@ -22,6 +22,7 @@ from velbusaio.actions import (
     reserved_ranges,
 )
 from velbusaio.channels import Channel, Dimmer, Temperature as TemperatureChannelType
+from velbusaio.command_effects import CommandEffect
 from velbusaio.command_registry import commandRegistry, instantiate_command
 from velbusaio.config import decode_name, encode_name
 from velbusaio.const import PRIORITY_LOW, SCAN_MODULEINFO_TIMEOUT_INITIAL
@@ -126,6 +127,7 @@ class Module(ModuleMessageHandlersMixin, ModuleScanMixin):
         self._got_status.clear()
         self._channels: dict[int, Channel] = {}
         self._properties: dict[str, Property] = {}
+        self._edge_lit_items: dict[int, Channel] = {}
         self._memory: MemoryBackend | None = None
         self._action_tables: dict[int, ActionTable] = {}
         self._temp_settings: TemperatureSettings | None = None
@@ -367,6 +369,15 @@ class Module(ModuleMessageHandlersMixin, ModuleScanMixin):
         self, channel: int, updates: dict[str, Any]
     ) -> None:
         """Apply Signum Manager property deltas to a channel."""
+        edge_rgb: dict[str, Any] = {
+            k: updates[k]
+            for k in ("red", "green", "blue", "brightness", "is_on")
+            if k in updates
+        }
+        if edge_rgb:
+            for item in self._edge_lit_items.values():
+                if item.get_channel_number() == channel:
+                    await item.update(edge_rgb)
         await self._update_channel(channel, updates)
 
     async def apply_manager_property_update(
@@ -417,6 +428,10 @@ class Module(ModuleMessageHandlersMixin, ModuleScanMixin):
     def get_properties(self) -> dict[str, Property]:
         """List all properties for this module."""
         return self._properties
+
+    def get_edge_lit_items(self) -> dict[int, Channel]:
+        """Return synthetic edge-lit feedback items for this module."""
+        return self._edge_lit_items
 
     def get_memory(self) -> MemoryBackend | None:
         """Return the module memory backend, if initialized."""
@@ -518,6 +533,19 @@ class Module(ModuleMessageHandlersMixin, ModuleScanMixin):
         if not len(self._channels):
             return 0
         return max(self._channels.keys())
+
+    def manager_transport_active(self) -> bool:
+        """Return whether this module sends commands through Signum Manager."""
+        return getattr(self._controller, "manager_backend", None) is not None
+
+    async def apply_manager_command_effect(
+        self, address: int, effect: CommandEffect
+    ) -> None:
+        """Apply a command effect on the manager transport when available."""
+        backend = getattr(self._controller, "manager_backend", None)
+        if backend is None:
+            return
+        await backend.apply_command_effect(address, effect)
 
     async def set_memo_text(self, txt: str) -> None:
         """Set memo text property."""

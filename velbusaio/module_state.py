@@ -31,6 +31,7 @@ class ModuleMixinState:
     _got_status: asyncio.Event
     _channels: dict[int, Channel]
     _properties: dict[str, Property]
+    _edge_lit_items: dict[int, Channel]
     _memory: MemoryBackend | None
     _temp_settings: TemperatureSettings | None
     loaded: bool

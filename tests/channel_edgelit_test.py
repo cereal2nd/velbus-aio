@@ -1,43 +1,39 @@
-"""Test cases for the EdgeLit channel class"""
+"""Tests for edge-lit channel and property helpers."""
 
 import pytest
 
-from velbusaio.channels import EdgeLit
+from velbusaio.channels.edgelit import EdgeLitAmbient, EdgeLitFeedbackSteady
+from velbusaio.messages.edge_set_color import SetCustomColorMessage, SetEdgeColorMessage
 
 
-class TestEdgeLit:
-    """Test cases for the EdgeLit channel class."""
-
+class TestEdgeLitAmbientRaw:
     @pytest.mark.asyncio
-    async def test_reset_color(self, mock_module, mock_writer):
-        """Test resetting edge color."""
-        edge = EdgeLit(mock_module, 1, "Edge", False, True, mock_writer, 0x01)
-        await edge.reset_color(left=True, top=False, right=True, bottom=False)
-
-        mock_writer.assert_called_once()
-        msg = mock_writer.call_args[0][0]
-        assert msg.apply_background_color is True
-        assert msg.apply_to_left_edge is True
-        assert msg.apply_to_top_edge is False
-        assert msg.apply_to_right_edge is True
-        assert msg.apply_to_bottom_edge is False
-
-    @pytest.mark.asyncio
-    async def test_set_color(self, mock_module, mock_writer):
-        """Test setting edge color."""
-        edge = EdgeLit(mock_module, 1, "Edge", False, True, mock_writer, 0x01)
-        await edge.set_color(
-            5, left=True, top=True, right=False, bottom=False, blinking=True
+    async def test_apply_rgb_bottom_palette_zero(self, mock_module, mock_writer):
+        mock_module.manager_transport_active.return_value = False
+        ambient = EdgeLitAmbient(
+            mock_module, "Ambient bottom", mock_writer, edge="bottom"
         )
+        await ambient.apply_rgb(255, 0, 0, 254)
+        assert mock_writer.call_count == 2
+        palette_msg = mock_writer.call_args_list[0][0][0]
+        assert isinstance(palette_msg, SetCustomColorMessage)
+        assert palette_msg.palette_idx == 0
+        apply_msg = mock_writer.call_args_list[1][0][0]
+        assert isinstance(apply_msg, SetEdgeColorMessage)
+        assert apply_msg.apply_to_bottom_edge is True
+        assert apply_msg.color_idx == 0
 
-        mock_writer.assert_called_once()
-        msg = mock_writer.call_args[0][0]
-        assert msg.color_idx == 5
-        assert msg.background_blinking is True
-        assert msg.apply_to_left_edge is True
-        assert msg.apply_to_top_edge is True
-        assert msg.apply_to_right_edge is False
-        assert msg.apply_to_bottom_edge is False
 
-
-# Memo Tests
+class TestEdgeLitFeedbackRaw:
+    @pytest.mark.asyncio
+    async def test_feedback_channel_two_palette_one(self, mock_module, mock_writer):
+        mock_module.manager_transport_active.return_value = False
+        feedback = EdgeLitFeedbackSteady(
+            mock_module, 1, "Feedback", mock_writer, button_channel=2
+        )
+        await feedback.apply_rgb(0, 255, 0, 200, activate=True)
+        assert mock_writer.call_count == 3
+        palette_msg = mock_writer.call_args_list[0][0][0]
+        assert palette_msg.palette_idx == 1
+        apply_msg = mock_writer.call_args_list[1][0][0]
+        assert apply_msg.apply_continuous_feedback_color is True

@@ -208,3 +208,11 @@ class BusErrorRx(BusErrorTx):
 
 class BusErrorOff(BusErrorTx):
     """Bus Error OFF property."""
+
+
+def __getattr__(name: str) -> type[Property]:
+    if name == "EdgeLitAmbient":
+        from velbusaio.channels.edgelit import EdgeLitAmbient  # noqa: PLC0415
+
+        return EdgeLitAmbient
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

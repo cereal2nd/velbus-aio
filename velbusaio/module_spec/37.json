@@ -211,6 +211,13 @@
     "F9": "VeryFastBlinkingLedMessage",
     "FF": "ModuleTypeMessage"
   },
+  "EdgeLit": {
+    "FeedbackButtonChannels": [
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+      22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32
+    ],
+    "FeedbackModes": ["steady", "slow", "fast"]
+  },
   "Memory": {
     "ActionTable": {
       "actions": "input_v2",
@@ -334,6 +341,26 @@
   },
   "MemoryMapBuild": "2320",
   "Properties": {
+    "edge_ambient_bottom": {
+      "Edge": "bottom",
+      "Name": "Ambient edge bottom",
+      "Type": "EdgeLitAmbient"
+    },
+    "edge_ambient_left": {
+      "Edge": "left",
+      "Name": "Ambient edge left",
+      "Type": "EdgeLitAmbient"
+    },
+    "edge_ambient_right": {
+      "Edge": "right",
+      "Name": "Ambient edge right",
+      "Type": "EdgeLitAmbient"
+    },
+    "edge_ambient_top": {
+      "Edge": "top",
+      "Name": "Ambient edge top",
+      "Type": "EdgeLitAmbient"
+    },
     "memo_text": {
       "Name": "Memo Text",
       "Type": "MemoText"

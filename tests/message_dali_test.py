@@ -146,7 +146,7 @@ class TestSetEdgeColorMessage:
         """Test Data to binary defaults."""
         msg = SetEdgeColorMessage()
         assert msg.custom_color_priority == CustomColorPriority.LOW_PRIORITY
-        assert msg.data_to_binary() == bytes([0xD4, 0x00, 0x00, 0x20])
+        assert msg.data_to_binary() == bytes([0xD4, 0x80, 0x00, 0x20])
 
 
 class TestSetCustomColorMessage:

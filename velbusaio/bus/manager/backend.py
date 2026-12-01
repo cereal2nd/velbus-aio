@@ -12,6 +12,7 @@ from aiohttp import ClientSession
 
 from velbusaio.bus.manager.client import ManagerClient
 from velbusaio.bus.manager.commands import ManagerCommandTranslator
+from velbusaio.bus.manager.effects import apply_command_effect
 from velbusaio.bus.manager.mapping import (
     manager_module_type_to_code,
     map_module_properties,
@@ -20,6 +21,7 @@ from velbusaio.bus.manager.mapping import (
     remap_channel_number,
 )
 from velbusaio.channels import Dimmer
+from velbusaio.command_effects import CommandEffect
 from velbusaio.exceptions import (
     VelbusAuthenticationFailed,
     VelbusConnectionFailed,
@@ -258,6 +260,10 @@ class ManagerBackend:
         """Translate and send a Velbus message through the manager."""
         await self._translator.send(msg)
 
+    async def apply_command_effect(self, address: int, effect: CommandEffect) -> None:
+        """Run a transport-neutral command effect via Signum REST."""
+        await apply_command_effect(address, effect, self._translator.send_context)
+
     async def sync_clock(self, dt: datetime.datetime | None = None) -> None:
         """Signum Manager does not expose bus clock sync."""
         raise VelbusNotSupported("Clock sync")
@@ -305,7 +311,7 @@ class ManagerBackend:
                     module_type = manager_module_type_to_code(str(actor["moduleType"]))
                 except ValueError:
                     _LOGGER.warning(
-                        "Skipping unknown Signum module type %s at %s",
+                        "Skipping unknown module type %s at %s",
                         actor.get("moduleType"),
                         addr,
                     )

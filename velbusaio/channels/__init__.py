@@ -7,7 +7,12 @@ from velbusaio.channels.base import Channel
 from velbusaio.channels.blind import Blind
 from velbusaio.channels.button import Button, ButtonCounter, Sensor, ThermostatChannel
 from velbusaio.channels.dimmer import Dimmer
-from velbusaio.channels.edgelit import EdgeLit
+from velbusaio.channels.edgelit import (
+    EdgeLitAmbient,
+    EdgeLitFeedbackFast,
+    EdgeLitFeedbackSlow,
+    EdgeLitFeedbackSteady,
+)
 from velbusaio.channels.relay import Relay
 from velbusaio.channels.sensor_number import SensorNumber
 from velbusaio.channels.temperature import Temperature
@@ -24,7 +29,10 @@ __all__ = [
     "Channel",
     "CommandRegistryError",
     "Dimmer",
-    "EdgeLit",
+    "EdgeLitAmbient",
+    "EdgeLitFeedbackFast",
+    "EdgeLitFeedbackSlow",
+    "EdgeLitFeedbackSteady",
     "Relay",
     "Sensor",
     "SensorNumber",

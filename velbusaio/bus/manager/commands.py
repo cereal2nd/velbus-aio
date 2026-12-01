@@ -50,6 +50,11 @@ class ManagerCommandTranslator:
             backend=backend, last_brightness=self._last_brightness
         )
 
+    @property
+    def send_context(self) -> ManagerSendContext:
+        """Context passed to :func:`~velbusaio.bus.manager.effects.apply_command_effect`."""
+        return self._ctx
+
     def remember_brightness(self, address: int, channel: int, percent: int) -> None:
         """Track the last non-zero dimmer level for restore-brightness actions."""
         if percent > 0:
