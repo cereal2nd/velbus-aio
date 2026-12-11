@@ -207,7 +207,8 @@ class TemperatureSettings:
                     timeout=self.timeout,
                 )
             except TimeoutError as err:
-                missing = [p for p, fut in waiters.items() if not fut.done()]
+                # The timeout cancels pending futures, which then appear done.
+                missing = [part for part in expected if part not in self._loaded_parts]
                 raise VelbusMemoryTimeout(
                     self.module_address,
                     operation=f"temp settings parts {missing}",
