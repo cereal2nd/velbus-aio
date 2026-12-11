@@ -16,3 +16,7 @@ class TempSensorSettingsRequest(DeclarativeMessage):
     """TempSensorSettingsRequest message class."""
 
     _command_code = COMMAND_CODE
+
+    def data_to_binary(self) -> bytes:
+        """Serialize the command and its required ignored byte."""
+        return bytes([self._command_code, 0x00])

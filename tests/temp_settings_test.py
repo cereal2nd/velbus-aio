@@ -141,15 +141,27 @@ class TestTemperatureSettings:
         assert settings.get("hysteresis") == 1.0
 
     @pytest.mark.asyncio
-    async def test_refresh_timeout(self):
-        """Missing replies raise VelbusMemoryTimeout."""
+    @pytest.mark.parametrize(
+        ("receive_part1", "missing_parts"),
+        [(False, "1, 2, 3, 4"), (True, "2, 3, 4")],
+    )
+    async def test_refresh_timeout(self, receive_part1, missing_parts):
+        """Report each part that did not arrive during this refresh."""
+
+        async def writer(_message):
+            if receive_part1:
+                settings.feed_message(TempSensorSettingsPart1(0x0C))
+
         settings = TemperatureSettings(
             0x0C,
-            AsyncMock(),
+            writer,
             layout="classic",
             timeout=0.05,
         )
-        with pytest.raises(VelbusMemoryTimeout):
+        settings.feed_message(TempSensorSettingsPart2(0x0C))
+        with pytest.raises(
+            VelbusMemoryTimeout, match=rf"temp settings parts \[{missing_parts}\]"
+        ):
             await settings.refresh()
 
     @pytest.mark.asyncio

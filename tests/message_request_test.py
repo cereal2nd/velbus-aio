@@ -163,7 +163,7 @@ class TestTempSensorSettingsRequest:
 
     def test_data_to_binary(self):
         """Test Data to binary."""
-        assert TempSensorSettingsRequest().data_to_binary() == bytes([0xE7])
+        assert TempSensorSettingsRequest().data_to_binary() == bytes([0xE7, 0x00])
 
 
 class TestTempSensorSettingsParts:
