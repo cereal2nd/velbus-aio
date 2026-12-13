@@ -3,6 +3,7 @@
 author: Maikel Punie <maikel.punie@gmail.com>
 """
 
+from velbusaio.channels._force_inhibit import ForceInhibitSupport
 from velbusaio.channels.base import Channel
 from velbusaio.channels.blind import Blind
 from velbusaio.channels.button import Button, ButtonCounter, Sensor, ThermostatChannel
@@ -23,6 +24,8 @@ from velbusaio.command_registry import (
     instantiate_command,
 )
 
+type ForceInhibitOutputChannel = Relay | Dimmer | Blind
+
 __all__ = [
     "Blind",
     "Button",
@@ -34,6 +37,8 @@ __all__ = [
     "EdgeLitFeedbackFast",
     "EdgeLitFeedbackSlow",
     "EdgeLitFeedbackSteady",
+    "ForceInhibitOutputChannel",
+    "ForceInhibitSupport",
     "LedPwmRgb",
     "LedPwmRgbw",
     "Relay",
