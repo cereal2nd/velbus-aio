@@ -7,9 +7,26 @@ import json
 import os
 from pathlib import Path
 import re
-from typing import Any
+from typing import Any, Final
 
 from velbusaio.const import CACHEDIR
+
+# SelectedProgram — module-spec key, property class, and HA integration translation_key
+# for entity-registry unique_id migration (legacy entries used original_name "Program").
+SELECT_PROGRAM_TRANSLATION_KEY: Final = "select_program"
+SELECT_PROGRAM_SPEC_KEY: Final = "selected_program"
+SELECT_PROGRAM_CLASS_SUFFIX: Final = "SelectedProgram"
+# Home Assistant once stored the translated select label as original_name.
+SELECT_PROGRAM_LEGACY_ORIGINAL_NAMES: Final = ("Program",)
+
+
+def _apply_selected_program_migration_aliases(
+    mapping: dict[str, str], *, spec_key: bool
+) -> None:
+    """Add SelectedProgram names that never appeared in module-spec JSON."""
+    value = SELECT_PROGRAM_SPEC_KEY if spec_key else SELECT_PROGRAM_CLASS_SUFFIX
+    for name in SELECT_PROGRAM_LEGACY_ORIGINAL_NAMES:
+        mapping.setdefault(name, value)
 
 
 def keys_exists(element: dict[str, Any], *keys: Any) -> Any:
@@ -81,6 +98,9 @@ def get_property_spec_key_map() -> dict[str, str]:
     Both the spec key (e.g. ``psu_current_1``) and the display ``Name`` from the
     module spec (e.g. ``Power Supply 1 Current``) map to the same spec key so
     entity-registry migration can resolve ``original_name`` from any velbus-aio era.
+
+    Legacy Home Assistant program selects used ``original_name`` ``Program`` (translated
+    label); that alias is included in addition to spec keys such as ``selected_program``.
     """
     spec_path = importlib.resources.files("velbusaio").joinpath("module_spec")
     mapping: dict[str, str] = {}
@@ -91,6 +111,7 @@ def get_property_spec_key_map() -> dict[str, str]:
         for key, prop_data in data.get("Properties", {}).items():
             for name in (key, prop_data.get("Name", key)):
                 mapping.setdefault(name, key)
+    _apply_selected_program_migration_aliases(mapping, spec_key=True)
     return mapping
 
 
@@ -116,6 +137,7 @@ def get_property_key_map() -> dict[str, str]:
                 continue
             for name in (key, prop_data.get("Name", key)):
                 mapping.setdefault(name, type_)
+    _apply_selected_program_migration_aliases(mapping, spec_key=False)
     return mapping
 
 

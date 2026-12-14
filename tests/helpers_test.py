@@ -1,6 +1,19 @@
 """Tests for helper functions."""
 
-from velbusaio.helpers import get_property_key_map, get_property_spec_key_map
+from velbusaio.helpers import (
+    SELECT_PROGRAM_CLASS_SUFFIX,
+    SELECT_PROGRAM_SPEC_KEY,
+    SELECT_PROGRAM_TRANSLATION_KEY,
+    get_property_key_map,
+    get_property_spec_key_map,
+)
+
+
+def test_select_program_migration_constants() -> None:
+    """SelectedProgram migration constants match module spec and HA integration."""
+    assert SELECT_PROGRAM_SPEC_KEY == "selected_program"
+    assert SELECT_PROGRAM_CLASS_SUFFIX == "SelectedProgram"
+    assert SELECT_PROGRAM_TRANSLATION_KEY == "select_program"
 
 
 def test_get_property_key_map_known_entries() -> None:
@@ -31,3 +44,9 @@ def test_get_property_spec_key_map_psu_entries() -> None:
     assert mapping.get("Power Supply 1 Current") == "psu_current_1"
     assert mapping.get("Power Supply 2 Current") == "psu_current_2"
     assert mapping.get("Power Supply Output Current") == "psu_current_out"
+
+
+def test_property_migration_maps_legacy_program_select() -> None:
+    """Legacy HA program selects used original_name Program (translated label)."""
+    assert get_property_spec_key_map().get("Program") == "selected_program"
+    assert get_property_key_map().get("Program") == "SelectedProgram"
