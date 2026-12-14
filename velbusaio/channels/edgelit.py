@@ -158,6 +158,7 @@ class EdgeLitAmbient(Property):
             self._is_on = True
         else:
             self._is_on = False
+        await self.status_update()
 
 
 class EdgeLitFeedbackBase(Channel):
@@ -332,6 +333,7 @@ class EdgeLitFeedbackBase(Channel):
         if activate:
             await self._set_led(not turn_off)
         self._is_on = not turn_off and (activate or self._is_on)
+        await self.status_update()
 
 
 class EdgeLitFeedbackSteady(EdgeLitFeedbackBase):

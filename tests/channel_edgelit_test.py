@@ -23,6 +23,21 @@ class TestEdgeLitAmbientRaw:
         assert apply_msg.apply_to_bottom_edge is True
         assert apply_msg.color_idx == 0
 
+    @pytest.mark.asyncio
+    async def test_apply_rgb_notifies_listeners(self, mock_module, mock_writer):
+        mock_module.manager_transport_active.return_value = False
+        ambient = EdgeLitAmbient(
+            mock_module, "Ambient bottom", mock_writer, edge="bottom"
+        )
+        updates: list[int] = []
+
+        async def _on_update() -> None:
+            updates.append(1)
+
+        ambient.on_status_update(_on_update)
+        await ambient.apply_rgb(10, 20, 30, 128)
+        assert updates == [1]
+
 
 class TestEdgeLitFeedbackRaw:
     @pytest.mark.asyncio
