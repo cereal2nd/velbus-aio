@@ -681,10 +681,12 @@ class VmbDali(Module):
                 if message.data.device_type == DaliDeviceType.NoDevicePresent:
                     if message.channel in self._channels:
                         del self._channels[message.channel]
-                else:
+                elif not isinstance(self._channels.get(message.channel), Dimmer):
                     # Any present DALI device (LedModule, Dimmer, and the other
                     # lamp types) is exposed as a dimmable channel. Only
                     # NoDevicePresent slots are removed above.
+                    # Keep an existing Dimmer intact so registered callbacks
+                    # and current state survive subsequent 0xE8 messages.
                     cache = self._loaded_cache
                     if (
                         "channels" in cache
@@ -703,7 +705,7 @@ class VmbDali(Module):
                             self._address,
                             slider_scale=254,
                         )
-                    elif self._channels.get(message.channel).__class__ != Dimmer:
+                    else:
                         # New or changed type, replace channel:
                         self._channels[message.channel] = Dimmer(
                             self,
