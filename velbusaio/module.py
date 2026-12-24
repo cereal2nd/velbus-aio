@@ -734,17 +734,18 @@ class VmbDali(Module):
             # ignore message.closed: we don't know at what dimlevel they're started
 
         elif isinstance(message, DimValueStatus):
-            for offset, dim_value in enumerate(message.dim_values):
-                channel = message.channel + offset
-                if channel <= 64:  # channel
-                    await self._update_channel(channel, {"state": dim_value})
-                elif channel <= 80:  # group
-                    group_num = channel - 65
-                    for chan in self.group_members.get(group_num, []):
-                        await self._update_channel(chan, {"state": dim_value})
-                else:  # broadcast
-                    for channel_obj in self._channels.values():
-                        await channel_obj.update({"state": dim_value})
+            if 1 <= message.channel <= 81:
+                for offset, dim_value in enumerate(message.dim_values):
+                    channel = message.channel + offset
+                    if channel <= 64:  # channel
+                        await self._update_channel(channel, {"state": dim_value})
+                    elif channel <= 80:  # group
+                        group_num = channel - 65
+                        for chan in self.group_members.get(group_num, []):
+                            await self._update_channel(chan, {"state": dim_value})
+                    elif message.channel == 81 and channel == 81:  # broadcast
+                        for channel_obj in self._channels.values():
+                            await channel_obj.update({"state": dim_value})
 
         elif isinstance(
             message,
