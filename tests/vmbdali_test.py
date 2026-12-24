@@ -1,17 +1,44 @@
+"""Tests for VmbDali module loading and DALI message handling."""
+
+import json
+import pathlib
+
 import pytest
 
+from velbusaio.channels import Channel, Dimmer
+from velbusaio.const import PRIORITY_LOW
+from velbusaio.messages.channel_name_request import (
+    COMMAND_CODE as CHANNEL_NAME_REQUEST_COMMAND_CODE,
+)
+from velbusaio.messages.dali_device_settings import (
+    DaliDeviceSetting,
+    DaliDeviceSettingMsg,
+    DeviceType,
+)
+from velbusaio.messages.dali_dim_value_status import DimValueStatus
 from velbusaio.module import VmbDali
+
+DALI_ADDRESS = 0x12
+DALI_TYPE = 0x45
 
 
 class MockWriter:
+    """Mock async message writer that records sent messages."""
+
+    def __init__(self):
+        """Initialize recorded message list."""
+        self.sent = []
+
     async def __call__(self, data):
-        pass
+        """Record an outgoing message."""
+        self.sent.append(data)
 
 
 class MockController:
     """Mock controller for testing."""
 
     def connected(self):
+        """Return connected status."""
         return True
 
     def _add_on_connext_callback(self, callback):
@@ -27,8 +54,48 @@ class MockController:
         pass
 
 
+def _device_type_msg(
+    channel: int, device_type: DeviceType, address: int = DALI_ADDRESS
+) -> DaliDeviceSettingMsg:
+    msg = DaliDeviceSettingMsg()
+    msg.populate(
+        PRIORITY_LOW,
+        address,
+        False,
+        bytes([channel, DaliDeviceSetting.DeviceType.value, device_type.value]),
+    )
+    return msg
+
+
+def _dim_value_status_msg(
+    channel: int, values: list[int], address: int = DALI_ADDRESS
+) -> DimValueStatus:
+    msg = DimValueStatus()
+    msg.populate(PRIORITY_LOW, address, False, bytes([channel, *values]))
+    return msg
+
+
+async def _init_dali(
+    cache_dir: pathlib.Path | None = None,
+    cache_payload: dict | None = None,
+) -> tuple[VmbDali, MockWriter]:
+    if cache_dir is not None and cache_payload is not None:
+        (cache_dir / f"{DALI_ADDRESS}.json").write_text(json.dumps(cache_payload))
+    module = VmbDali(
+        DALI_ADDRESS,
+        DALI_TYPE,
+        cache_dir=str(cache_dir) if cache_dir is not None else None,
+    )
+    writer = MockWriter()
+    await module.initialize(writer, MockController())
+    await module.load()
+    writer.sent.clear()
+    return module, writer
+
+
 @pytest.mark.asyncio
 async def test_vmbdali_loads_and_has_channels():
+    """VmbDali loads placeholder channels."""
     module_address = 0x12
     dali_type = 69
     module = VmbDali(
@@ -40,4 +107,153 @@ async def test_vmbdali_loads_and_has_channels():
 
     await module.load()
 
-    assert len(module._channels) > 0
+    assert len(module.get_channels()) > 0
+
+
+@pytest.mark.asyncio
+async def test_vmbdali_cached_dimmer_preserved_on_subsequent_device_type_msg(tmp_path):
+    """Subsequent 0xE8 messages must not overwrite an existing cached Dimmer."""
+    cache = {
+        "name": "DALI",
+        "channels": {
+            "1": {"name": "Kitchen Spot", "type": "Dimmer", "subdevice": True},
+        },
+        "sub_addresses": {},
+        "properties": {},
+    }
+    module, writer = await _init_dali(cache_dir=tmp_path, cache_payload=cache)
+
+    # Initial 0xE8 promotes placeholder Channel -> cached Dimmer.
+    await module.on_message(_device_type_msg(1, DeviceType.LedModule))
+    dimmer = module.get_channels()[1]
+    assert isinstance(dimmer, Dimmer)
+    assert dimmer.get_name() == "Kitchen Spot"
+    assert dimmer.is_loaded() is True
+    assert writer.sent == []
+
+    # Consumer (e.g. Home Assistant entity) subscribes and receives an initial level.
+    callback_levels: list[int] = []
+
+    async def on_update() -> None:
+        callback_levels.append(dimmer.get_dimmer_state())
+
+    dimmer.on_status_update(on_update)
+    await module.on_message(_dim_value_status_msg(1, [127]))
+    assert dimmer.is_on() is True
+    assert dimmer.get_dimmer_state() == 50
+    assert callback_levels == [50]
+
+    # Another 0xE8 arrives later (e.g. VelbusLink scan / another client querying 0xE7).
+    await module.on_message(_device_type_msg(1, DeviceType.LedModule))
+
+    assert module.get_channels()[1] is dimmer
+    assert dimmer.get_dimmer_state() == 50
+    assert dimmer.get_name() == "Kitchen Spot"
+    assert writer.sent == []
+
+    # Subsequent DimValueStatus must still invoke the registered callback.
+    await module.on_message(_dim_value_status_msg(1, [254]))
+    assert dimmer.get_dimmer_state() == 100
+    assert callback_levels == [50, 100]
+
+
+@pytest.mark.asyncio
+async def test_vmbdali_uncached_dimmer_preserved_on_subsequent_device_type_msg(
+    tmp_path,
+):
+    """Subsequent 0xE8 messages must not replace an existing uncached Dimmer or re-request its name."""
+    module, writer = await _init_dali(cache_dir=tmp_path)
+
+    # First 0xE8 creates a Dimmer and requests its channel name.
+    await module.on_message(_device_type_msg(2, DeviceType.LedModule))
+    dimmer = module.get_channels()[2]
+    assert isinstance(dimmer, Dimmer)
+    assert any(
+        getattr(msg, "_command_code", None) == CHANNEL_NAME_REQUEST_COMMAND_CODE
+        for msg in writer.sent
+    )
+    writer.sent.clear()
+
+    callback_levels: list[int] = []
+
+    async def on_update() -> None:
+        callback_levels.append(dimmer.get_dimmer_state())
+
+    dimmer.on_status_update(on_update)
+    await module.on_message(_dim_value_status_msg(2, [127]))
+    assert dimmer.get_dimmer_state() == 50
+    assert callback_levels == [50]
+
+    # Second 0xE8 must keep the exact same Dimmer and send no extra name request.
+    await module.on_message(_device_type_msg(2, DeviceType.Dimmer))
+
+    assert module.get_channels()[2] is dimmer
+    assert dimmer.get_dimmer_state() == 50
+    assert writer.sent == []
+
+    await module.on_message(_dim_value_status_msg(2, [254]))
+    assert dimmer.get_dimmer_state() == 100
+    assert callback_levels == [50, 100]
+
+
+@pytest.mark.asyncio
+async def test_vmbdali_initial_load_with_cached_dimmer_replaces_placeholder_and_missing(
+    tmp_path,
+):
+    """Initial 0xE8 with cached Dimmer metadata creates a Dimmer with the cached name."""
+    cache = {
+        "name": "DALI",
+        "channels": {
+            "3": {"name": "Living Room", "type": "Dimmer", "subdevice": True},
+            "4": {"name": "Hallway", "type": "Dimmer", "subdevice": True},
+        },
+        "sub_addresses": {},
+        "properties": {},
+    }
+    module, writer = await _init_dali(cache_dir=tmp_path, cache_payload=cache)
+
+    # Channel 3 is a placeholder Channel; channel 4 is missing from _channels.
+    channels = module.get_channels()
+    assert type(channels[3]) is Channel
+    del channels[4]
+
+    await module.on_message(_device_type_msg(3, DeviceType.LedModule))
+    await module.on_message(_device_type_msg(4, DeviceType.LedModule))
+
+    for chan_num, expected_name in ((3, "Living Room"), (4, "Hallway")):
+        dimmer = module.get_channels()[chan_num]
+        assert isinstance(dimmer, Dimmer)
+        assert dimmer.get_name() == expected_name
+        assert dimmer.is_loaded() is True
+        assert dimmer.slider_scale == 254
+
+    assert writer.sent == []
+
+
+@pytest.mark.asyncio
+async def test_vmbdali_no_device_present_removes_channel(tmp_path):
+    """DaliDeviceType.NoDevicePresent removes placeholder or existing Dimmer channels."""
+    cache = {
+        "name": "DALI",
+        "channels": {
+            "5": {"name": "Desk Lamp", "type": "Dimmer", "subdevice": True},
+        },
+        "sub_addresses": {},
+        "properties": {},
+    }
+    module, _writer = await _init_dali(cache_dir=tmp_path, cache_payload=cache)
+
+    # Remove a placeholder Channel
+    assert 6 in module.get_channels()
+    await module.on_message(_device_type_msg(6, DeviceType.NoDevicePresent))
+    assert 6 not in module.get_channels()
+
+    # Removing an already absent channel is a safe no-op
+    await module.on_message(_device_type_msg(6, DeviceType.NoDevicePresent))
+    assert 6 not in module.get_channels()
+
+    # Promote channel 5 to Dimmer, then remove it via NoDevicePresent
+    await module.on_message(_device_type_msg(5, DeviceType.LedModule))
+    assert isinstance(module.get_channels()[5], Dimmer)
+    await module.on_message(_device_type_msg(5, DeviceType.NoDevicePresent))
+    assert 5 not in module.get_channels()
