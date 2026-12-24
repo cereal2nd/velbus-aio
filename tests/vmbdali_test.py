@@ -17,6 +17,7 @@ from velbusaio.messages.dali_device_settings import (
     DeviceType,
 )
 from velbusaio.messages.dim_value_status import DimValueStatus
+from velbusaio.messages.dimmer_status import DimmerStatusMessage
 from velbusaio.module import VmbDali
 
 DALI_ADDRESS = 0x12
@@ -122,6 +123,39 @@ async def _make_vmbdali_with_dimmers(
         module._channels[ch_num] = dimmer
         callbacks[ch_num] = cb
     return module, callbacks
+
+
+def _decode_dimmer_status(address: int, frame: list[int]) -> DimmerStatusMessage:
+    """Populate a DimmerStatusMessage from a raw 0xEE command frame."""
+    assert frame[0] == 0xEE
+    msg = DimmerStatusMessage(address)
+    msg.populate(PRIORITY_LOW, address, False, bytes(frame[1:]))
+    return msg
+
+
+async def _make_vmbdali_with_dimmer_ch1(
+    dali_type: int, initial_state: int
+) -> tuple[VmbDali, Dimmer]:
+    """Create a VmbDali module with a configured Dimmer on channel 1."""
+    module_address = 0x12
+    writer = MockWriter()
+    module = VmbDali(module_address, dali_type)
+    await module.initialize(writer, MockController())
+    await module.load()
+
+    dev_type_msg = DaliDeviceSettingMsg(module_address)
+    dev_type_msg.populate(
+        PRIORITY_LOW,
+        module_address,
+        False,
+        bytes([1, DaliDeviceSetting.DeviceType.value, DeviceType.LedModule.value]),
+    )
+    await module.on_message(dev_type_msg)
+
+    ch1 = module.get_channels()[1]
+    assert isinstance(ch1, Dimmer)
+    await ch1.update({"state": initial_state})
+    return module, ch1
 
 
 @pytest.mark.asyncio
@@ -396,3 +430,61 @@ async def test_vmbdali_dim_value_status_broadcast_ignores_no_change():
     assert module._channels[2]._state == 127
     callbacks[1].assert_awaited_once()
     callbacks[2].assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("dali_type", [0x45, 0x5A])
+async def test_vmbdali_ignores_0xee_dimmer_status_when_channel1_on(dali_type: int):
+    """0xEE Part 1 and Part 2 frames must not overwrite an ON channel 1."""
+    module, ch1 = await _make_vmbdali_with_dimmer_ch1(dali_type, initial_state=200)
+
+    callbacks = 0
+
+    async def on_update() -> None:
+        nonlocal callbacks
+        callbacks += 1
+
+    ch1.on_status_update(on_update)
+
+    part1 = _decode_dimmer_status(
+        module.get_address(), [0xEE, 0x01, 0x00, 0x00, 0x03, 0x00, 0xD5, 0x13]
+    )
+    part2 = _decode_dimmer_status(
+        module.get_address(), [0xEE, 0x02, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00]
+    )
+
+    await module.on_message(part1)
+    await module.on_message(part2)
+
+    assert ch1.get_channel_info()["state"] == 200
+    assert ch1.get_dimmer_state() == int(200 * 100 / 254)
+    assert ch1.is_on() is True
+    assert callbacks == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("dali_type", [0x45, 0x5A])
+async def test_vmbdali_ignores_0xee_part2_nonzero_bitmask_when_channel1_off(
+    dali_type: int,
+):
+    """0xEE Part 2 with non-zero A16..A23 bitmask must not turn OFF channel 1 ON."""
+    module, ch1 = await _make_vmbdali_with_dimmer_ch1(dali_type, initial_state=0)
+
+    callbacks = 0
+
+    async def on_update() -> None:
+        nonlocal callbacks
+        callbacks += 1
+
+    ch1.on_status_update(on_update)
+
+    part2 = _decode_dimmer_status(
+        module.get_address(), [0xEE, 0x02, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00]
+    )
+
+    await module.on_message(part2)
+
+    assert ch1.get_channel_info().get("state", 0) == 0
+    assert ch1.get_dimmer_state() == 0
+    assert ch1.is_on() is False
+    assert callbacks == 0

@@ -43,6 +43,7 @@ from velbusaio.messages.dali_device_settings_request import (
     COMMAND_CODE as DALI_DEVICE_SETTINGS_REQUEST_COMMAND_CODE,
 )
 from velbusaio.messages.dim_value_status import DimValueStatus
+from velbusaio.messages.dimmer_status import DimmerStatusMessage
 from velbusaio.messages.fast_blinking_led import FastBlinkingLedMessage
 from velbusaio.messages.push_button_status import PushButtonStatusMessage
 from velbusaio.messages.set_led import SetLedMessage
@@ -750,6 +751,12 @@ class VmbDali(Module):
         elif isinstance(
             message,
             (
+                # On VMBDALI (0x45) and VMBDALI-20 (0x5A), command 0xEE is a
+                # 2-part module status frame with channel/group on/off bitmasks,
+                # not the legacy 1-channel DimmerStatusMessage. Ignore it so it
+                # cannot fall through to Module._handle_dimmer_status and
+                # corrupt channel 1 with bitmask bytes.
+                DimmerStatusMessage,
                 SetLedMessage,
                 ClearLedMessage,
                 FastBlinkingLedMessage,
