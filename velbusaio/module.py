@@ -42,7 +42,7 @@ from velbusaio.messages.dali_device_settings import (
 from velbusaio.messages.dali_device_settings_request import (
     COMMAND_CODE as DALI_DEVICE_SETTINGS_REQUEST_COMMAND_CODE,
 )
-from velbusaio.messages.dali_dim_value_status import DimValueStatus
+from velbusaio.messages.dim_value_status import DimValueStatus
 from velbusaio.messages.fast_blinking_led import FastBlinkingLedMessage
 from velbusaio.messages.push_button_status import PushButtonStatusMessage
 from velbusaio.messages.set_led import SetLedMessage
@@ -736,8 +736,7 @@ class VmbDali(Module):
             # ignore message.closed: we don't know at what dimlevel they're started
 
         elif isinstance(message, DimValueStatus):
-            for offset, dim_value in enumerate(message.dim_values):
-                channel = message.channel + offset
+            for channel, dim_value in message.iter_channel_values():
                 if channel <= 64:  # channel
                     await self._update_channel(channel, {"state": dim_value})
                 elif channel <= 80:  # group

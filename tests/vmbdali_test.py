@@ -2,11 +2,12 @@
 
 import json
 import pathlib
+from unittest.mock import AsyncMock
 
 import pytest
 
 from velbusaio.channels import Channel, Dimmer
-from velbusaio.const import PRIORITY_LOW
+from velbusaio.const import NO_RTR, PRIORITY_LOW
 from velbusaio.messages.channel_name_request import (
     COMMAND_CODE as CHANNEL_NAME_REQUEST_COMMAND_CODE,
 )
@@ -15,7 +16,7 @@ from velbusaio.messages.dali_device_settings import (
     DaliDeviceSettingMsg,
     DeviceType,
 )
-from velbusaio.messages.dali_dim_value_status import DimValueStatus
+from velbusaio.messages.dim_value_status import DimValueStatus
 from velbusaio.module import VmbDali
 
 DALI_ADDRESS = 0x12
@@ -91,6 +92,36 @@ async def _init_dali(
     await module.load()
     writer.sent.clear()
     return module, writer
+
+
+async def _make_vmbdali_with_dimmers(
+    channel_states: dict[int, int],
+    *,
+    module_address: int = 0x10,
+    module_type: int = 0x5A,
+) -> tuple[VmbDali, dict[int, AsyncMock]]:
+    module = VmbDali(module_address, module_type)
+    writer = MockWriter()
+    await module.initialize(writer, MockController())
+
+    callbacks: dict[int, AsyncMock] = {}
+    for ch_num, initial_state in channel_states.items():
+        dimmer = Dimmer(
+            module,
+            ch_num,
+            f"DALI {ch_num}",
+            False,
+            True,
+            writer,
+            module_address,
+            slider_scale=254,
+        )
+        dimmer._state = initial_state
+        cb = AsyncMock()
+        dimmer.on_status_update(cb)
+        module._channels[ch_num] = dimmer
+        callbacks[ch_num] = cb
+    return module, callbacks
 
 
 @pytest.mark.asyncio
@@ -257,3 +288,111 @@ async def test_vmbdali_no_device_present_removes_channel(tmp_path):
     assert isinstance(module.get_channels()[5], Dimmer)
     await module.on_message(_device_type_msg(5, DeviceType.NoDevicePresent))
     assert 5 not in module.get_channels()
+
+
+@pytest.mark.asyncio
+async def test_vmbdali_dim_value_status_ignores_no_change_single_channel():
+    """DimValueStatus 0xFF (255) leaves single DALI channels unchanged."""
+    module, callbacks = await _make_vmbdali_with_dimmers({1: 100, 2: 0, 3: 50})
+
+    msg = DimValueStatus(0x10)
+    msg.populate(
+        PRIORITY_LOW,
+        0x10,
+        NO_RTR,
+        bytes([0x01, DimValueStatus.NO_CHANGE, DimValueStatus.NO_CHANGE, 200]),
+    )
+    await module.on_message(msg)
+
+    assert module._channels[1]._state == 100
+    assert module._channels[2]._state == 0
+    assert module._channels[2].is_on() is False
+    assert module._channels[3]._state == 200
+    callbacks[1].assert_not_awaited()
+    callbacks[2].assert_not_awaited()
+    callbacks[3].assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_vmbdali_dim_value_status_captured_group_frame_ignores_no_change():
+    """Replay live VMBDALI-20 frame [0xA5, 0x4D, 0x00, 0xFF, 0xFF, 0xFE].
+
+    Group 12 (ch 77) turns OFF (0), Groups 13 (ch 78) and 14 (ch 79) have
+    0xFF (unchanged) and must not flip OFF members to phantom ON or clobber
+    channels shared with Group 12, and Group 15 (ch 80) turns ON (254).
+    """
+    initial_states = {
+        1: 0,
+        6: 0,
+        10: 0,
+        14: 0,
+        22: 0,
+        23: 0,
+        24: 0,
+        29: 128,
+        30: 128,
+    }
+    module, callbacks = await _make_vmbdali_with_dimmers(initial_states)
+    module.group_members = {
+        12: {29, 30},
+        13: {22, 23, 24, 29, 30},
+        14: {10, 14},
+        15: {1, 6},
+    }
+
+    msg = DimValueStatus(0x10)
+    msg.populate(
+        PRIORITY_LOW,
+        0x10,
+        NO_RTR,
+        bytes([0x4D, 0x00, 0xFF, 0xFF, 0xFE]),
+    )
+    assert msg.channel == 77
+    assert msg.dim_values == [0, 255, 255, 254]
+
+    await module.on_message(msg)
+
+    # Group 12 -> 0 (and not overwritten by Group 13's 0xFF)
+    for ch in (29, 30):
+        assert module._channels[ch]._state == 0
+        assert module._channels[ch].is_on() is False
+        callbacks[ch].assert_awaited_once()
+
+    # Groups 13 (non-Group-12 members) and 14 -> unchanged (stay OFF)
+    for ch in (22, 23, 24, 10, 14):
+        assert module._channels[ch]._state == 0
+        assert module._channels[ch].is_on() is False
+        callbacks[ch].assert_not_awaited()
+
+    # Group 15 -> 254 (full ON)
+    for ch in (1, 6):
+        assert module._channels[ch]._state == 254
+        assert module._channels[ch].is_on() is True
+        assert module._channels[ch].get_dimmer_state() == 100
+        callbacks[ch].assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_vmbdali_dim_value_status_broadcast_ignores_no_change():
+    """Broadcast channel 81 ignores 0xFF (255) and applies valid values."""
+    module, callbacks = await _make_vmbdali_with_dimmers({1: 0, 2: 100})
+
+    no_change_msg = DimValueStatus(0x10)
+    no_change_msg.populate(
+        PRIORITY_LOW, 0x10, NO_RTR, bytes([81, DimValueStatus.NO_CHANGE])
+    )
+    await module.on_message(no_change_msg)
+
+    assert module._channels[1]._state == 0
+    assert module._channels[2]._state == 100
+    callbacks[1].assert_not_awaited()
+    callbacks[2].assert_not_awaited()
+
+    valid_msg = DimValueStatus(0x10)
+    valid_msg.populate(PRIORITY_LOW, 0x10, NO_RTR, bytes([81, 127]))
+    await module.on_message(valid_msg)
+
+    assert module._channels[1]._state == 127
+    assert module._channels[2]._state == 127
+    callbacks[1].assert_awaited_once()
+    callbacks[2].assert_awaited_once()
