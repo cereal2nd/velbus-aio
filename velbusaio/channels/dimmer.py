@@ -29,7 +29,7 @@ def dali_raw_to_percent_float(raw: int) -> float:
         return 0.0
     if raw >= _DALI_MAX_RAW:
         return 100.0
-    return 10.0 ** ((raw - 1) / _DALI_STEPS_PER_DECADE - 1.0)
+    return math.pow(10.0, (raw - 1) / _DALI_STEPS_PER_DECADE - 1.0)
 
 
 def dali_raw_to_percent(raw: int) -> int:
