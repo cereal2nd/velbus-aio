@@ -8,7 +8,7 @@ from typing import Any, cast
 from velbusaio.channels.dimmer import Dimmer
 import velbusaio.channels.led_pwm as led_pwm_channels
 from velbusaio.channels.led_pwm import LedPwmColorBase
-from velbusaio.messages.dali_dim_value_status import DimValueStatus
+from velbusaio.messages.dim_value_status import DimValueStatus
 from velbusaio.module_state import ModuleMixinState
 from velbusaio.panel_schema import load_module_spec
 
@@ -175,8 +175,8 @@ async def handle_dim_value_status(
     led_items = module.get_led_pwm_items()
 
     if mode == "four_dimmer":
-        for offset, dim_value in enumerate(values):
-            await module.update_channel(first_ch + offset, {"state": dim_value})
+        for channel, dim_value in message.iter_channel_values():
+            await module.update_channel(channel, {"state": dim_value})
         return
 
     if mode == "rgb_dimmer":
@@ -188,7 +188,7 @@ async def handle_dim_value_status(
                         item, red=values[0], green=values[1], blue=values[2]
                     )
                 )
-        elif values:
+        elif values and values[0] != DimValueStatus.NO_CHANGE:
             await module.update_channel(first_ch, {"state": values[0]})
         return
 
@@ -230,22 +230,19 @@ def merge_dim_value_rgb_update(
     old_green = getattr(channel, "_green", 0)
     old_blue = getattr(channel, "_blue", 0)
     old_white = getattr(channel, "_white", 0)
-    new_red = old_red if red == _NO_CHANGE else red
-    new_green = old_green if green == _NO_CHANGE else green
-    new_blue = old_blue if blue == _NO_CHANGE else blue
+    new_red = old_red if red == DimValueStatus.NO_CHANGE else red
+    new_green = old_green if green == DimValueStatus.NO_CHANGE else green
+    new_blue = old_blue if blue == DimValueStatus.NO_CHANGE else blue
     out: dict[str, object] = {
         "red": new_red,
         "green": new_green,
         "blue": new_blue,
     }
     if white is not None:
-        out["white"] = old_white if white == _NO_CHANGE else white
+        out["white"] = old_white if white == DimValueStatus.NO_CHANGE else white
     brightness = max(new_red, new_green, new_blue)
     white_level = out.get("white", 0)
     out["is_on"] = brightness > 0 or (
         white is not None and isinstance(white_level, int) and white_level > 0
     )
     return out
-
-
-_NO_CHANGE = 255

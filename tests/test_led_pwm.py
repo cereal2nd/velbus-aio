@@ -14,7 +14,7 @@ from velbusaio.led_pwm import (
     handle_dim_value_status,
     merge_dim_value_rgb_update,
 )
-from velbusaio.messages.dali_dim_value_status import DimValueStatus
+from velbusaio.messages.dim_value_status import DimValueStatus
 
 _LED_PWM_SPEC = {
     "LedPwm": {
@@ -149,3 +149,36 @@ class TestDimValueStatusParsing:
         await handle_dim_value_status(mod, msg)
         assert item.get_rgb() == (10, 20, 30)
         assert item.is_on() is True
+
+    async def test_four_dimmer_ignores_no_change(self) -> None:
+        mod = MagicMock()
+        mod.get_led_pwm_mode.return_value = "four_dimmer"
+        mod.get_led_pwm_items.return_value = {}
+        mod.update_channel = AsyncMock()
+
+        msg = DimValueStatus()
+        msg.channel = 1
+        msg.dim_values = [50, 255, 0, 255]
+
+        await handle_dim_value_status(mod, msg)
+        assert mod.update_channel.await_count == 2
+        mod.update_channel.assert_any_await(1, {"state": 50})
+        mod.update_channel.assert_any_await(3, {"state": 0})
+
+    async def test_rgb_dimmer_single_channel_ignores_no_change(self) -> None:
+        mod = MagicMock()
+        mod.get_led_pwm_mode.return_value = "rgb_dimmer"
+        mod.get_led_pwm_items.return_value = {}
+        mod.update_channel = AsyncMock()
+
+        no_change_msg = DimValueStatus()
+        no_change_msg.channel = 4
+        no_change_msg.dim_values = [255]
+        await handle_dim_value_status(mod, no_change_msg)
+        mod.update_channel.assert_not_awaited()
+
+        valid_msg = DimValueStatus()
+        valid_msg.channel = 4
+        valid_msg.dim_values = [120]
+        await handle_dim_value_status(mod, valid_msg)
+        mod.update_channel.assert_awaited_once_with(4, {"state": 120})

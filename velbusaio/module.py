@@ -42,7 +42,8 @@ from velbusaio.messages.dali_device_settings import (
 from velbusaio.messages.dali_device_settings_request import (
     COMMAND_CODE as DALI_DEVICE_SETTINGS_REQUEST_COMMAND_CODE,
 )
-from velbusaio.messages.dali_dim_value_status import DimValueStatus
+from velbusaio.messages.dim_value_status import DimValueStatus
+from velbusaio.messages.dimmer_status import DimmerStatusMessage
 from velbusaio.messages.fast_blinking_led import FastBlinkingLedMessage
 from velbusaio.messages.push_button_status import PushButtonStatusMessage
 from velbusaio.messages.set_led import SetLedMessage
@@ -681,10 +682,12 @@ class VmbDali(Module):
                 if message.data.device_type == DaliDeviceType.NoDevicePresent:
                     if message.channel in self._channels:
                         del self._channels[message.channel]
-                else:
+                elif not isinstance(self._channels.get(message.channel), Dimmer):
                     # Any present DALI device (LedModule, Dimmer, and the other
                     # lamp types) is exposed as a dimmable channel. Only
                     # NoDevicePresent slots are removed above.
+                    # Keep an existing Dimmer intact so registered callbacks
+                    # and current state survive subsequent 0xE8 messages.
                     cache = self._loaded_cache
                     if (
                         "channels" in cache
@@ -703,7 +706,7 @@ class VmbDali(Module):
                             self._address,
                             slider_scale=254,
                         )
-                    elif self._channels.get(message.channel).__class__ != Dimmer:
+                    else:
                         # New or changed type, replace channel:
                         self._channels[message.channel] = Dimmer(
                             self,
@@ -735,8 +738,7 @@ class VmbDali(Module):
 
         elif isinstance(message, DimValueStatus):
             if 1 <= message.channel <= 81:
-                for offset, dim_value in enumerate(message.dim_values):
-                    channel = message.channel + offset
+                for channel, dim_value in message.iter_channel_values():
                     if channel <= 64:  # channel
                         await self._update_channel(channel, {"state": dim_value})
                     elif channel <= 80:  # group
@@ -750,6 +752,12 @@ class VmbDali(Module):
         elif isinstance(
             message,
             (
+                # On VMBDALI (0x45) and VMBDALI-20 (0x5A), command 0xEE is a
+                # 2-part module status frame with channel/group on/off bitmasks,
+                # not the legacy 1-channel DimmerStatusMessage. Ignore it so it
+                # cannot fall through to Module._handle_dimmer_status and
+                # corrupt channel 1 with bitmask bytes.
+                DimmerStatusMessage,
                 SetLedMessage,
                 ClearLedMessage,
                 FastBlinkingLedMessage,

@@ -6,10 +6,29 @@
 from __future__ import annotations
 
 from velbusaio.command_registry import register
-from velbusaio.message import Message
-from velbusaio.message_fields import DeclarativeMessage
+from velbusaio.message_fields import ByteField, ComputedField, DeclarativeMessage
 
 COMMAND_CODE = 0xA9
+
+_SENSOR_MODE_SCALE: dict[int, float] = {
+    0: 0.25,
+    1: 5,
+    2: 0.25,
+    3: 0.5,
+}
+_SENSOR_MODE_UNIT: dict[int, str] = {
+    0: "mV",
+    1: "µA",
+    2: "ohm",
+    3: "µS",
+}
+
+
+def _parse_sensor_value(data: bytes) -> float:
+    """Parse raw 24-bit sensor value and apply mode-dependent scaling."""
+    raw = (data[2] << 16) | (data[3] << 8) | data[4]
+    scale = _SENSOR_MODE_SCALE.get(data[1])
+    return raw * scale if scale is not None else raw
 
 
 @register(COMMAND_CODE)
@@ -21,28 +40,18 @@ class MeteoRawMessage(DeclarativeMessage):
     _data_length = 6
     _generates_data_to_binary = False
 
-    def __init__(self, address: int | None = None) -> None:
-        """Initialize Meteo Raw Message Object."""
-        Message.__init__(self)
-        self.rain: float = 0
-        self.light: float = 0
-        self.wind: float = 0
-
-    def populate(self, priority: int, address: int, rtr: bool, data: bytes) -> None:
-        """Populate the Meteo Raw Message Object.
-
-        Data bytes (high + low)
-            1 + 2   = current temp
-            3 + 4   = min temp
-            5 + 6   = max temp
-        :return: None
-        """
-        self.needs_no_rtr(rtr)
-        self.needs_data(data, 6)
-        self.set_attributes(priority, address, rtr)
-        self.rain = (((data[0] << 8) | data[1]) / 32) * 0.1
-        self.light = ((data[2] << 8) | data[3]) / 32
-        self.wind = (((data[4] << 8) | data[5]) / 32) * 0.1
+    rain = ComputedField(
+        parser=lambda data: (((data[0] << 8) | data[1]) / 32) * 0.1,
+        default=0.0,
+    )
+    light = ComputedField(
+        parser=lambda data: ((data[2] << 8) | data[3]) / 32,
+        default=0.0,
+    )
+    wind = ComputedField(
+        parser=lambda data: (((data[4] << 8) | data[5]) / 32) * 0.1,
+        default=0.0,
+    )
 
 
 @register(COMMAND_CODE)
@@ -54,31 +63,10 @@ class SensorRawMessage(DeclarativeMessage):
     _data_length = 5
     _generates_data_to_binary = False
 
-    def __init__(self, address: int | None = None) -> None:
-        """Initialize Sensor Raw Message Object."""
-        Message.__init__(self)
-        self.sensor = 0
-        self.mode = 0
-        self.value: float = 0
-        self.unit: str | None = None
-
-    def populate(self, priority: int, address: int, rtr: bool, data: bytes) -> None:
-        """Populate the Sensor Raw Message Object."""
-        self.needs_no_rtr(rtr)
-        self.needs_data(data, 5)
-        self.set_attributes(priority, address, rtr)
-        self.sensor = data[0]
-        self.mode = data[1]
-        self.value = (data[2] << 16) | (data[3] << 8) | data[4]
-        if self.mode == 0:
-            self.value = self.value * 0.25
-            self.unit = "mV"
-        elif self.mode == 1:
-            self.value = self.value * 5
-            self.unit = "µA"
-        elif self.mode == 2:
-            self.value = self.value * 0.25
-            self.unit = "ohm"
-        elif self.mode == 3:
-            self.value = self.value * 0.5
-            self.unit = "µS"
+    sensor = ByteField(0)
+    mode = ByteField(1)
+    value = ComputedField(parser=_parse_sensor_value, default=0.0)
+    unit = ComputedField(
+        parser=lambda data: _SENSOR_MODE_UNIT.get(data[1]),
+        default=None,
+    )
