@@ -159,7 +159,6 @@ class TestDaliModuleStatusMessage:
         assert msg.dali_config_in_progress is False
         assert msg.dali_test_mode is False
         assert msg.substitute_last_active_level is True
-        assert msg.data_to_binary() == raw
 
     def test_populate_live_part2(self):
         """Parse a live captured VMBDALI-20 Part 2 frame and check all fields."""
@@ -185,9 +184,8 @@ class TestDaliModuleStatusMessage:
         assert msg.dali_config_in_progress is False
         assert msg.dali_test_mode is False
         assert msg.substitute_last_active_level is False
-        assert msg.data_to_binary() == raw
 
-    def test_bit_positions_part1_and_roundtrip(self):
+    def test_bit_positions_part1(self):
         """Verify boundary bit positions A0/A7/A8/A15, G0/G7/G8/G15, and all flags."""
         raw = bytes([0xEE, 0x01, 0x81, 0x81, 0x81, 0x81, 0x2B, 0x0C])
         msg = DaliModuleStatusMessage()
@@ -212,9 +210,8 @@ class TestDaliModuleStatusMessage:
         assert msg.dali_config_in_progress is True
         assert msg.dali_test_mode is True
         assert msg.substitute_last_active_level is False
-        assert msg.data_to_binary() == raw
 
-    def test_bit_positions_part2_and_roundtrip(self):
+    def test_bit_positions_part2(self):
         """Verify boundary bit positions across all 6 bytes of Part 2 (A16..A63)."""
         raw = bytes([0xEE, 0x02, 0x81, 0x01, 0x01, 0x01, 0x01, 0x81])
         msg = DaliModuleStatusMessage()
@@ -223,7 +220,6 @@ class TestDaliModuleStatusMessage:
         expected_on = [17, 24, 25, 33, 41, 49, 57, 64]
         assert msg.channels_on == expected_on
         assert msg.channels_off == [ch for ch in range(17, 65) if ch not in expected_on]
-        assert msg.data_to_binary() == raw
 
     @pytest.mark.parametrize(
         ("program_bits", "expected_str"),
@@ -255,7 +251,12 @@ class TestDaliModuleStatusMessage:
         assert msg.selected_program == 0
         assert msg.selected_program_str == "none"
         assert msg.dali_psu_enabled is False
-        assert msg.data_to_binary() == bytes([0xEE, 0x03, 0, 0, 0, 0, 0, 0])
+
+    def test_data_to_binary_not_implemented(self):
+        """Receive-only status message does not implement data_to_binary."""
+        msg = DaliModuleStatusMessage()
+        with pytest.raises(NotImplementedError):
+            msg.data_to_binary()
 
     def test_short_payload_raises_parser_error(self):
         """Payloads shorter than 7 bytes raise ParserError."""
