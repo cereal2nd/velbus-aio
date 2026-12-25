@@ -5,6 +5,11 @@ from unittest.mock import Mock, patch
 import pytest
 
 from velbusaio.channels import Dimmer
+from velbusaio.channels.dimmer import (
+    dali_percent_to_raw,
+    dali_raw_to_percent,
+    dali_raw_to_percent_float,
+)
 
 
 class TestDimmer:
@@ -21,6 +26,23 @@ class TestDimmer:
             mock_module, 1, "Dimmer", False, True, mock_writer, 0x01, slider_scale=254
         )
         assert dimmer.slider_scale == 254
+        assert dimmer.logarithmic is False
+
+    def test_init_logarithmic(self, mock_module, mock_writer):
+        """Test dimmer initialization with DALI logarithmic curve."""
+        dimmer = Dimmer(
+            mock_module,
+            1,
+            "DALI Dimmer",
+            False,
+            True,
+            mock_writer,
+            0x01,
+            slider_scale=254,
+            logarithmic=True,
+        )
+        assert dimmer.slider_scale == 254
+        assert dimmer.logarithmic is True
 
     def test_get_categories(self, mock_module, mock_writer):
         """Test dimmer categories."""
@@ -107,3 +129,114 @@ class TestDimmer:
 
             assert mock_msg.dimmer_transitiontime == 0x00FF
             mock_writer.assert_called_once()
+
+    @pytest.mark.parametrize(
+        ("raw", "expected_pct"),
+        [
+            (0, 0.0),
+            (1, 0.1),
+            (40, 0.290),
+            (85, 0.991),
+            (86, 1.018),
+            (97, 1.375),
+            (127, 3.12),
+            (160, 7.68),
+            (203, 24.85),
+            (204, 25.53),
+            (228, 49.17),
+            (229, 50.53),
+            (243, 74.06),
+            (244, 76.11),
+            (253, 97.31),
+            (254, 100.0),
+        ],
+    )
+    def test_dali_raw_to_percent_float_matches_protocol_table(
+        self, raw: int, expected_pct: float
+    ):
+        """Logarithmic formula matches the VMBDALI / VMBDALI-20 protocol table."""
+        assert dali_raw_to_percent_float(raw) == pytest.approx(expected_pct, rel=0.005)
+
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            (0, 0),
+            (1, 1),
+            (40, 1),
+            (85, 1),
+            (86, 1),
+            (97, 1),
+            (127, 3),
+            (170, 10),
+            (203, 25),
+            (204, 26),
+            (228, 49),
+            (229, 51),
+            (243, 74),
+            (244, 76),
+            (253, 97),
+            (254, 100),
+            (255, 100),
+        ],
+    )
+    def test_dali_raw_to_percent(self, raw: int, expected: int):
+        """Integer conversion preserves non-zero minimum of 1% and clamps endpoints."""
+        assert dali_raw_to_percent(raw) == expected
+
+    @pytest.mark.parametrize(
+        ("percent", "expected_raw"),
+        [
+            (-5, 0),
+            (0, 0),
+            (0.05, 1),
+            (0.1, 1),
+            (0.5, 60),
+            (1, 85),
+            (10, 170),
+            (25, 203),
+            (50, 229),
+            (75, 243),
+            (100, 254),
+            (120, 254),
+        ],
+    )
+    def test_dali_percent_to_raw(self, percent: float, expected_raw: int):
+        """Percentage-to-raw conversion follows the inverse DALI logarithmic curve."""
+        assert dali_percent_to_raw(percent) == expected_raw
+
+    @pytest.mark.asyncio
+    async def test_logarithmic_dimmer_get_and_set_state(self, mock_module, mock_writer):
+        """Logarithmic dimmer uses the DALI curve for both get and set."""
+        with patch("velbusaio.channels.commandRegistry") as mock_registry:
+            mock_msg_class = Mock()
+            mock_registry.get_command.return_value = mock_msg_class
+            mock_msg = Mock()
+            mock_msg_class.return_value = mock_msg
+
+            dimmer = Dimmer(
+                mock_module,
+                1,
+                "DALI",
+                False,
+                True,
+                mock_writer,
+                0x01,
+                slider_scale=254,
+                logarithmic=True,
+            )
+
+            await dimmer.update({"state": 203})
+            assert dimmer.get_dimmer_state() == 25
+
+            await dimmer.update({"state": 1})
+            assert dimmer.is_on() is True
+            assert dimmer.get_dimmer_state() == 1
+
+            await dimmer.set_dimmer_state(50)
+            assert mock_msg.dimmer_state == 229
+
+            await dimmer.set_dimmer_state(0.1)
+            assert mock_msg.dimmer_state == 1
+
+            await dimmer.set_dimmer_state(0)
+            assert mock_msg.dimmer_state == 0

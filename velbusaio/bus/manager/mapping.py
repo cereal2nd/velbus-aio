@@ -164,8 +164,8 @@ def map_properties_to_update(
         updates["on"] = bool(properties["On"])
     if "Brightness" in properties:
         if isinstance(channel, Dimmer):
-            percent = int(properties["Brightness"])
-            updates["state"] = int(percent * channel.slider_scale / 100)
+            percent = float(properties["Brightness"])
+            updates["state"] = channel.percent_to_raw(percent)
         else:
             updates["state"] = properties["Brightness"]
     if "Position" in properties:

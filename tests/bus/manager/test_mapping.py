@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
-from velbusaio.channels import Dimmer, Relay
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from velbusaio.bus.manager.effects import ManagerSendContext, apply_command_effect
 from velbusaio.bus.manager.mapping import (
+    manager_module_type_to_code,
     map_module_properties,
     map_properties_to_update,
     parse_build_number,
     remap_channel_number,
-    manager_module_type_to_code,
 )
+from velbusaio.channels import Dimmer, Relay
+from velbusaio.command_effects import SetBrightness
 
 
 def test_manager_module_type_to_code() -> None:
@@ -49,6 +55,55 @@ def test_map_dimmer_brightness() -> None:
     )
     updates = map_properties_to_update(dimmer, {"Brightness": 50})
     assert updates["state"] == 50
+
+
+def test_map_logarithmic_dimmer_brightness() -> None:
+    dimmer = Dimmer(
+        module=None,  # type: ignore[arg-type]
+        num=1,
+        name="dali",
+        nameEditable=False,
+        subDevice=False,
+        writer=lambda m: None,  # type: ignore[arg-type, assignment]
+        address=5,
+        slider_scale=254,
+        logarithmic=True,
+    )
+    assert map_properties_to_update(dimmer, {"Brightness": 0})["state"] == 0
+    assert map_properties_to_update(dimmer, {"Brightness": 1})["state"] == 85
+    assert map_properties_to_update(dimmer, {"Brightness": 25})["state"] == 203
+    assert map_properties_to_update(dimmer, {"Brightness": 50})["state"] == 229
+    assert map_properties_to_update(dimmer, {"Brightness": 75})["state"] == 243
+    assert map_properties_to_update(dimmer, {"Brightness": 100})["state"] == 254
+
+
+@pytest.mark.asyncio
+async def test_set_brightness_effect_logarithmic_dimmer() -> None:
+    """Signum SetBrightness effect converts raw DALI levels using the logarithmic curve."""
+    dimmer = Dimmer(
+        module=None,  # type: ignore[arg-type]
+        num=1,
+        name="dali",
+        nameEditable=False,
+        subDevice=False,
+        writer=lambda m: None,  # type: ignore[arg-type, assignment]
+        address=5,
+        slider_scale=254,
+        logarithmic=True,
+    )
+    module = MagicMock()
+    module.get_channels.return_value = {1: dimmer}
+    backend = MagicMock()
+    backend.controller.get_module.return_value = module
+    backend.thing_id_for.return_value = "DALI_CH1"
+    backend.client.invoke_action = AsyncMock()
+
+    ctx = ManagerSendContext(backend=backend)
+    await apply_command_effect(5, SetBrightness(channel=1, level=203), ctx)
+
+    backend.client.invoke_action.assert_awaited_once_with(
+        "DALI_CH1", "Brightness", {"Brightness": 25}
+    )
 
 
 def test_remap_default_identity() -> None:

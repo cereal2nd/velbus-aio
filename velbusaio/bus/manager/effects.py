@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from velbusaio.channels.dimmer import Dimmer
 from velbusaio.command_effects import (
     CommandEffect,
     CoverMove,
@@ -108,7 +109,9 @@ async def apply_command_effect(
         module = ctx.controller.get_module(address)
         if module is not None:
             ch = module.get_channels().get(effect.channel)
-            if ch is not None and hasattr(ch, "slider_scale"):
+            if isinstance(ch, Dimmer):
+                percent = ch.raw_to_percent(percent)
+            elif ch is not None and hasattr(ch, "slider_scale"):
                 percent = int(percent * 100 / ch.slider_scale)
         if percent > 0:
             ctx.last_brightness[(address, effect.channel)] = percent

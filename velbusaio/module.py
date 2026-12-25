@@ -705,6 +705,7 @@ class VmbDali(Module):
                             self._writer,
                             self._address,
                             slider_scale=254,
+                            logarithmic=True,
                         )
                     else:
                         # New or changed type, replace channel:
@@ -717,6 +718,7 @@ class VmbDali(Module):
                             self._writer,
                             self._address,
                             slider_scale=254,
+                            logarithmic=True,
                         )
                         await self._request_single_channel_name(message.channel)
 
