@@ -6,7 +6,12 @@
 from __future__ import annotations
 
 from velbusaio.command_registry import register
-from velbusaio.message_fields import ByteField, DeclarativeMessage, Int24Field
+from velbusaio.message_fields import (
+    ByteField,
+    ComputedField,
+    DeclarativeMessage,
+    Int24Field,
+)
 
 COMMAND_CODE = 0xEE
 MODE_START_STOP = 0x00
@@ -36,14 +41,7 @@ class DimmerStatusMessage(DeclarativeMessage):
     led_status = ByteField(2)
     delay_time = Int24Field(3)
     dimmer_config = ByteField(6, serializable=False)
-
-    def __init__(self, address: int | None = None) -> None:
-        """Initialize Dimmer Status message."""
-        super().__init__(address)
-        self.channel = 1
-
-    def _post_populate(self, data: bytes) -> None:
-        self.channel = 1
+    channel = ComputedField(parser=lambda _: 1, default=1)
 
     def is_start_stop(self) -> bool:
         """:return: bool"""
@@ -80,14 +78,3 @@ class DimmerStatusMessage(DeclarativeMessage):
     def cur_dimmer_state(self) -> int:
         """:return: int"""
         return int(self.dimmer_state)
-
-    def data_to_binary(self) -> bytes:
-        """:return: bytes"""
-        return bytes(
-            [
-                COMMAND_CODE,
-                self.dimmer_mode,
-                self.dimmer_state,
-                self.led_status,
-            ]
-        ) + Int24Field(3).serialize(self.delay_time)

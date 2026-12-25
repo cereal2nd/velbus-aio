@@ -48,7 +48,7 @@ from velbusaio.messages.clear_led import ClearLedMessage
 from velbusaio.messages.counter_status import CounterStatusMessage
 from velbusaio.messages.counter_value import CounterValueMessage
 from velbusaio.messages.cover_position import CoverPosMessage
-from velbusaio.messages.dali_dim_value_status import DimValueStatus
+from velbusaio.messages.dim_value_status import DimValueStatus
 from velbusaio.messages.dimmer_channel_status import DimmerChannelStatusMessage
 from velbusaio.messages.dimmer_status import DimmerStatusMessage
 from velbusaio.messages.fast_blinking_led import FastBlinkingLedMessage
@@ -574,8 +574,7 @@ class ModuleMessageHandlersMixin(ModuleMixinState):
         if self.get_type() == 0x06 and self._data.get("LedPwm"):
             await handle_dim_value_status(self, message)
             return
-        for offset, dim_value in enumerate(message.dim_values):
-            channel = message.channel + offset
+        for channel, dim_value in message.iter_channel_values():
             await self._update_channel(channel, {"state": dim_value})
 
     async def _handle_psu_load(self, message: PsuLoadMessage) -> None:

@@ -6,8 +6,7 @@
 from __future__ import annotations
 
 from velbusaio.command_registry import register
-from velbusaio.message import Message
-from velbusaio.message_fields import DeclarativeMessage
+from velbusaio.message_fields import ByteField, ChannelsField, DeclarativeMessage
 
 COMMAND_CODE = 0xBD
 
@@ -21,12 +20,5 @@ class CounterStatusRequestMessage(DeclarativeMessage):
 
     wait_after_send = 500
 
-    def __init__(self, address: int | None = None) -> None:
-        """Initialize Counter Status Request message."""
-        Message.__init__(self)
-        self.channels: list[int] = []
-        self.set_defaults(address)
-
-    def data_to_binary(self) -> bytes:
-        """:return: bytes"""
-        return bytes([COMMAND_CODE, self.channels_to_byte(self.channels), 0x00])
+    channels = ChannelsField(0)
+    _padding = ByteField(1, default=0x00)

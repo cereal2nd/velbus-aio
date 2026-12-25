@@ -290,6 +290,26 @@ class TestSetEdgeColorMessage:
         assert msg.apply_to_left_edge is True
         assert msg.apply_to_bottom_edge is True
         assert msg.color_idx == 31
+        assert msg.apply_to_all_pages is False
+        assert msg.apply_to_page is None
+        assert msg.turn_off is False
+
+    def test_populate_pages_feedback_and_turn_off(self):
+        """Test declarative parsing of feedback, page nibble, blinking, and turn_off."""
+        msg = SetEdgeColorMessage()
+        msg.populate(PRIORITY_LOW, 0x01, False, bytes([0x8E, 0x25, 0x83]))
+        assert msg.apply_continuous_feedback_color is True
+        assert msg.apply_slow_blinking_feedback_color is True
+        assert msg.apply_fast_blinking_feedback_color is True
+        assert msg.apply_to_page == 3
+        assert msg.apply_to_all_pages is False
+        assert msg.background_blinking is True
+        assert msg.color_idx == 3
+
+        msg.populate(PRIORITY_LOW, 0x01, False, bytes([0x00, 0xF0, 0x00]))
+        assert msg.apply_to_all_pages is True
+        assert msg.apply_to_page is None
+        assert msg.turn_off is True
 
     def test_data_to_binary_defaults(self):
         """Test Data to binary defaults."""
@@ -300,6 +320,15 @@ class TestSetEdgeColorMessage:
 
 class TestSetCustomColorMessage:
     """Tests for SetCustomColorMessage."""
+
+    def test_populate(self):
+        """Test declarative populate for SetCustomColorMessage."""
+        msg = SetCustomColorMessage()
+        msg.populate(PRIORITY_LOW, 0x01, False, bytes([0x03, 0x80 | 100, 10, 20, 30]))
+        assert msg.palette_idx == 3
+        assert msg.white_mode is True
+        assert msg.saturation == 100
+        assert (msg.red, msg.green, msg.blue) == (10, 20, 30)
 
     def test_data_to_binary_defaults(self):
         """Test Data to binary defaults."""

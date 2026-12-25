@@ -212,3 +212,11 @@ class TestDeclarativeMessage:
         msg.populate(PRIORITY_LOW, 0x01, False, bytes([0x02]))
         result = json.loads(msg.to_json())
         assert result["status"] == "manual"
+
+    def test_mutable_default_isolated_per_instance(self):
+        """Mutating a list default on one instance does not affect another."""
+        first = _LedExampleMessage()
+        second = _LedExampleMessage()
+        first.leds.append(1)
+        assert first.leds == [1]
+        assert second.leds == []

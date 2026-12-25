@@ -65,6 +65,21 @@ class TestSensorRawMessage:
         assert msg.value == 50
         assert msg.unit == "µA"
 
+    def test_populate_ohm_microsiemens_and_unknown_mode(self):
+        """Test Populate ohm, microsiemens, and unknown mode resets unit."""
+        msg = SensorRawMessage()
+        msg.populate(PRIORITY_LOW, 0x01, False, bytes([0x03, 0x02, 0x00, 0x00, 0x08]))
+        assert msg.value == 2.0
+        assert msg.unit == "ohm"
+
+        msg.populate(PRIORITY_LOW, 0x01, False, bytes([0x04, 0x03, 0x00, 0x00, 0x08]))
+        assert msg.value == 4.0
+        assert msg.unit == "µS"
+
+        msg.populate(PRIORITY_LOW, 0x01, False, bytes([0x05, 0x09, 0x00, 0x00, 0x08]))
+        assert msg.value == 8
+        assert msg.unit is None
+
 
 class TestSetTemperatureMessage:
     """Tests for SetTemperatureMessage."""
