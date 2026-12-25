@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from velbusaio.const import PRIORITY_HIGH, PRIORITY_LOW
+from velbusaio.const import NO_RTR, PRIORITY_HIGH, PRIORITY_LOW
 from velbusaio.message import ParserError
 from velbusaio.messages.blind_status import (
     BlindStatusMessage,
@@ -16,7 +17,7 @@ from velbusaio.messages.blind_status import (
 from velbusaio.messages.bus_error_counter_status import BusErrorCounterStatusMessage
 from velbusaio.messages.counter_status import CounterStatusMessage, KwhStatusMessage
 from velbusaio.messages.counter_value import CounterValueMessage
-from velbusaio.messages.dali_dim_value_status import DimValueStatus
+from velbusaio.messages.dim_value_status import DimValueStatus
 from velbusaio.messages.dimmer_channel_status import DimmerChannelStatusMessage
 from velbusaio.messages.dimmer_status import DimmerStatusMessage
 from velbusaio.messages.ir_receiver_status import IRReceiverStatusMessage
@@ -42,6 +43,7 @@ from velbusaio.messages.relay_status import (
 )
 from velbusaio.messages.slider_status import SliderStatusMessage
 from velbusaio.messages.temp_sensor_status import TempSensorStatusMessage
+from velbusaio.module import Module
 
 
 class TestBlindStatusNgMessage:
@@ -555,7 +557,7 @@ class TestBusErrorCounterStatusMessage:
 
 
 class TestDimValueStatus:
-    """Tests for DimValueStatus (Dali dim value status)."""
+    """Tests for DimValueStatus (0xA5)."""
 
     def test_populate(self):
         """Test Populate."""
@@ -570,3 +572,50 @@ class TestDimValueStatus:
         msg.channel = 5
         msg.dim_values = [100, 50]
         assert msg.data_to_binary() == bytes([0xA5, 0x05, 100, 50])
+
+    def test_iter_channel_values_skips_no_change(self):
+        """iter_channel_values omits 0xFF (DimValueStatus.NO_CHANGE) slots."""
+        msg = DimValueStatus()
+        msg.populate(
+            PRIORITY_LOW,
+            0x01,
+            NO_RTR,
+            bytes([0x01, 0, DimValueStatus.NO_CHANGE, 128, DimValueStatus.NO_CHANGE]),
+        )
+        assert list(msg.iter_channel_values()) == [(1, 0), (3, 128)]
+
+    @pytest.mark.asyncio
+    async def test_module_handle_dim_value_status_ignores_no_change(self):
+        """Generic 0xA5 handler (VMB2DC-20 / VMB8DC-20) skips 0xFF (255)."""
+        module_address = 0x20
+        module = Module(module_address, 0x4B)  # VMB8DC-20
+        writer = AsyncMock()
+        controller = MagicMock()
+        controller.connected.return_value = True
+        await module.initialize(writer, controller)
+        await module.load()
+
+        channels = module.get_channels()
+        callbacks: dict[int, AsyncMock] = {}
+        for ch_num, initial_state in ((1, 10), (2, 20), (3, 30)):
+            dimmer = channels[ch_num]
+            await dimmer.update({"state": initial_state})
+            cb = AsyncMock()
+            dimmer.on_status_update(cb)
+            callbacks[ch_num] = cb
+
+        msg = DimValueStatus(module_address)
+        msg.populate(
+            PRIORITY_LOW,
+            module_address,
+            NO_RTR,
+            bytes([0x01, DimValueStatus.NO_CHANGE, 80, DimValueStatus.NO_CHANGE]),
+        )
+        await module.on_message(msg)
+
+        assert channels[1]._state == 10
+        assert channels[2]._state == 80
+        assert channels[3]._state == 30
+        callbacks[1].assert_not_awaited()
+        callbacks[2].assert_awaited_once()
+        callbacks[3].assert_not_awaited()

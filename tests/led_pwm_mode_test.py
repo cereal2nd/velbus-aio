@@ -13,7 +13,7 @@ from velbusaio.led_pwm import (
     detect_led_pwm_mode,
     handle_dim_value_status,
 )
-from velbusaio.messages.dali_dim_value_status import DimValueStatus
+from velbusaio.messages.dim_value_status import DimValueStatus
 
 _LED_PWM_SPEC = {
     "LedPwm": {
