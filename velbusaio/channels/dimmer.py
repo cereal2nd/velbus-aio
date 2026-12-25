@@ -112,9 +112,7 @@ class Dimmer(ForceInhibitSupport, Channel):
         """Return the dimmer state."""
         return self.raw_to_percent(self._state)
 
-    async def set_dimmer_state(
-        self, slider: int | float, transitiontime: int = 0
-    ) -> None:
+    async def set_dimmer_state(self, slider: float, transitiontime: int = 0) -> None:
         """Set dimmer to slider."""
         msg = _command_message(0x07, self._module, self._address)
         setattr(msg, "dimmer_state", self.percent_to_raw(slider))
