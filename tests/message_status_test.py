@@ -299,9 +299,11 @@ class TestDimmerStatusMessage:
     def test_populate(self):
         """Test Populate."""
         msg = DimmerStatusMessage()
+        assert msg.channel == 1
         msg.populate(
             PRIORITY_LOW, 0x01, False, bytes([0x02, 0x64, 0x00, 0, 0, 0, 0x01])
         )
+        assert msg.channel == 1
         assert msg.dimmer_mode == 0x02
         assert msg.is_dimmer()
         assert msg.cur_dimmer_state() == 100

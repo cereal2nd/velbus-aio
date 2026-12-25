@@ -576,7 +576,10 @@ def _make_init(cls: type[DeclarativeMessage], fields: dict[str, Field]) -> InitF
     def __init__(self: DeclarativeMessage, address: int | None = None) -> None:
         Message.__init__(self)
         for field_name, field in fields.items():
-            setattr(self, field_name, field.default)
+            default = field.default
+            if isinstance(default, (list, dict, set, bytearray)):
+                default = default.copy()
+            setattr(self, field_name, default)
         self.set_defaults(address)
 
     return __init__

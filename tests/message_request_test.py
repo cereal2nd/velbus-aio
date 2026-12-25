@@ -347,11 +347,20 @@ class TestCounterStatusRequestMessage:
     def test_populate(self):
         """Test Populate."""
         msg = CounterStatusRequestMessage()
-        msg.populate(PRIORITY_LOW, 0x01, False, bytes([0x00, 0x00]))
+        msg.populate(PRIORITY_LOW, 0x01, False, bytes([0x03, 0x00]))
         assert msg.address == 0x01
+        assert msg.channels == [1, 2]
 
     def test_data_to_binary(self):
         """Test Data to binary."""
         msg = CounterStatusRequestMessage()
         msg.channels = [1]
         assert msg.data_to_binary() == bytes([0xBD, 0x01, 0x00])
+
+    def test_channels_default_isolated(self):
+        """Appending channels on one instance does not leak to another."""
+        first = CounterStatusRequestMessage(0x01)
+        second = CounterStatusRequestMessage(0x02)
+        first.channels.append(3)
+        assert first.channels == [3]
+        assert second.channels == []
