@@ -42,6 +42,7 @@ from velbusaio.messages.dali_device_settings import (
 from velbusaio.messages.dali_device_settings_request import (
     COMMAND_CODE as DALI_DEVICE_SETTINGS_REQUEST_COMMAND_CODE,
 )
+from velbusaio.messages.dali_module_status import DaliModuleStatusMessage
 from velbusaio.messages.dim_value_status import DimValueStatus
 from velbusaio.messages.dimmer_status import DimmerStatusMessage
 from velbusaio.messages.fast_blinking_led import FastBlinkingLedMessage
@@ -749,14 +750,24 @@ class VmbDali(Module):
                         for channel_obj in self._channels.values():
                             await channel_obj.update({"state": dim_value})
 
+        elif isinstance(message, DaliModuleStatusMessage):
+            for channel in message.channels_off:
+                if channel in self._channels:
+                    await self._update_channel(channel, {"state": 0})
+            if message.part == 1 and "selected_program" in self._properties:
+                await self._update_property(
+                    "selected_program",
+                    {"selected_program_str": message.selected_program_str},
+                )
+            self._got_status.set()
+
         elif isinstance(
             message,
             (
-                # On VMBDALI (0x45) and VMBDALI-20 (0x5A), command 0xEE is a
-                # 2-part module status frame with channel/group on/off bitmasks,
-                # not the legacy 1-channel DimmerStatusMessage. Ignore it so it
-                # cannot fall through to Module._handle_dimmer_status and
-                # corrupt channel 1 with bitmask bytes.
+                # VMBDALI (0x45) and VMBDALI-20 (0x5A) decode 0xEE as
+                # DaliModuleStatusMessage; keep ignoring DimmerStatusMessage
+                # defensively so it cannot fall through to
+                # Module._handle_dimmer_status and corrupt channel 1.
                 DimmerStatusMessage,
                 SetLedMessage,
                 ClearLedMessage,

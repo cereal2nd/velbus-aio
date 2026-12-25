@@ -11,13 +11,16 @@ against a throw-away registry via the ``_fresh_registry`` fixture.
 from __future__ import annotations
 
 import importlib
+import json
 import sys
 
 import pytest
 
 import velbusaio.command_registry as cr
 from velbusaio.const import PRIORITY_LOW
+from velbusaio.message import ParserError
 import velbusaio.messages  # noqa: F401  # ensure the package is registered in the real registry
+from velbusaio.messages import DaliModuleStatusMessage
 from velbusaio.messages.dali_device_settings import (
     DaliDeviceSetting,
     DaliDeviceSettingMsg,
@@ -127,6 +130,152 @@ class TestDaliDeviceSettingsRequest:
         msg.channel = 5
         msg.settings = DaliDeviceSetting.DeviceType
         assert msg.data_to_binary() == bytes([0xE7, 5, 0, 25])
+
+
+class TestDaliModuleStatusMessage:
+    """Tests for DaliModuleStatusMessage (command 0xEE)."""
+
+    def test_populate_live_part1(self):
+        """Parse a live captured VMBDALI-20 Part 1 frame and check all fields."""
+        raw = bytes([0xEE, 0x01, 0x00, 0x00, 0x03, 0x00, 0xD5, 0x13])
+        msg = DaliModuleStatusMessage()
+        msg.populate(PRIORITY_LOW, 0x10, False, raw[1:])
+
+        assert msg.part == 1
+        assert msg.channels_on == []
+        assert msg.channels_off == list(range(1, 17))
+        assert msg.groups_on == [0, 1]
+        assert msg.groups_off == list(range(2, 16))
+        assert msg.selected_program == 1
+        assert msg.selected_program_str == "summer"
+        assert msg.clock_alarm1_on is True
+        assert msg.clock_alarm1_global is False
+        assert msg.clock_alarm2_on is True
+        assert msg.clock_alarm2_global is False
+        assert msg.sunrise_enabled is True
+        assert msg.sunset_enabled is True
+        assert msg.dali_psu_enabled is True
+        assert msg.dali_bus_voltage_ok is True
+        assert msg.dali_config_in_progress is False
+        assert msg.dali_test_mode is False
+        assert msg.substitute_last_active_level is True
+
+    def test_populate_live_part2(self):
+        """Parse a live captured VMBDALI-20 Part 2 frame and check all fields."""
+        raw = bytes([0xEE, 0x02, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00])
+        msg = DaliModuleStatusMessage()
+        msg.populate(PRIORITY_LOW, 0x10, False, raw[1:])
+
+        assert msg.part == 2
+        assert msg.channels_on == [25]
+        assert msg.channels_off == [ch for ch in range(17, 65) if ch != 25]
+        assert msg.groups_on == []
+        assert msg.groups_off == []
+        assert msg.selected_program == 0
+        assert msg.selected_program_str == "none"
+        assert msg.clock_alarm1_on is False
+        assert msg.clock_alarm1_global is False
+        assert msg.clock_alarm2_on is False
+        assert msg.clock_alarm2_global is False
+        assert msg.sunrise_enabled is False
+        assert msg.sunset_enabled is False
+        assert msg.dali_psu_enabled is False
+        assert msg.dali_bus_voltage_ok is False
+        assert msg.dali_config_in_progress is False
+        assert msg.dali_test_mode is False
+        assert msg.substitute_last_active_level is False
+
+    def test_bit_positions_part1(self):
+        """Verify boundary bit positions A0/A7/A8/A15, G0/G7/G8/G15, and all flags."""
+        raw = bytes([0xEE, 0x01, 0x81, 0x81, 0x81, 0x81, 0x2B, 0x0C])
+        msg = DaliModuleStatusMessage()
+        msg.populate(PRIORITY_LOW, 0x10, False, raw[1:])
+
+        assert msg.channels_on == [1, 8, 9, 16]
+        assert msg.channels_off == [
+            ch for ch in range(1, 17) if ch not in {1, 8, 9, 16}
+        ]
+        assert msg.groups_on == [0, 7, 8, 15]
+        assert msg.groups_off == [g for g in range(16) if g not in {0, 7, 8, 15}]
+        assert msg.selected_program == 3
+        assert msg.selected_program_str == "holiday"
+        assert msg.clock_alarm1_on is False
+        assert msg.clock_alarm1_global is True
+        assert msg.clock_alarm2_on is False
+        assert msg.clock_alarm2_global is True
+        assert msg.sunrise_enabled is False
+        assert msg.sunset_enabled is False
+        assert msg.dali_psu_enabled is False
+        assert msg.dali_bus_voltage_ok is False
+        assert msg.dali_config_in_progress is True
+        assert msg.dali_test_mode is True
+        assert msg.substitute_last_active_level is False
+
+    def test_bit_positions_part2(self):
+        """Verify boundary bit positions across all 6 bytes of Part 2 (A16..A63)."""
+        raw = bytes([0xEE, 0x02, 0x81, 0x01, 0x01, 0x01, 0x01, 0x81])
+        msg = DaliModuleStatusMessage()
+        msg.populate(PRIORITY_LOW, 0x10, False, raw[1:])
+
+        expected_on = [17, 24, 25, 33, 41, 49, 57, 64]
+        assert msg.channels_on == expected_on
+        assert msg.channels_off == [ch for ch in range(17, 65) if ch not in expected_on]
+
+    @pytest.mark.parametrize(
+        ("program_bits", "expected_str"),
+        [(0, "none"), (1, "summer"), (2, "winter"), (3, "holiday")],
+    )
+    def test_selected_program_values(self, program_bits, expected_str):
+        """Verify all four program selection values."""
+        msg = DaliModuleStatusMessage()
+        msg.populate(PRIORITY_LOW, 0x10, False, bytes([1, 0, 0, 0, 0, program_bits, 0]))
+        assert msg.selected_program == program_bits
+        assert msg.selected_program_str == expected_str
+
+    def test_unexpected_part_does_not_crash_and_resets_fields(self):
+        """Unexpected part numbers leave derived fields empty without raising."""
+        msg = DaliModuleStatusMessage()
+        msg.populate(
+            PRIORITY_LOW, 0x10, False, bytes([0x01, 0x01, 0x00, 0x03, 0x00, 0xD5, 0x13])
+        )
+        assert msg.channels_on == [1]
+
+        msg.populate(
+            PRIORITY_LOW, 0x10, False, bytes([0x03, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF])
+        )
+        assert msg.part == 3
+        assert msg.channels_on == []
+        assert msg.channels_off == []
+        assert msg.groups_on == []
+        assert msg.groups_off == []
+        assert msg.selected_program == 0
+        assert msg.selected_program_str == "none"
+        assert msg.dali_psu_enabled is False
+
+    def test_data_to_binary_not_implemented(self):
+        """Receive-only status message does not implement data_to_binary."""
+        msg = DaliModuleStatusMessage()
+        with pytest.raises(NotImplementedError):
+            msg.data_to_binary()
+
+    def test_short_payload_raises_parser_error(self):
+        """Payloads shorter than 7 bytes raise ParserError."""
+        msg = DaliModuleStatusMessage()
+        with pytest.raises(ParserError):
+            msg.populate(PRIORITY_LOW, 0x10, False, bytes([0x01, 0x00, 0x00]))
+
+    def test_to_json(self):
+        """Message serializes cleanly to JSON."""
+        msg = DaliModuleStatusMessage()
+        msg.populate(
+            PRIORITY_LOW, 0x10, False, bytes([0x01, 0x01, 0x00, 0x03, 0x00, 0xD5, 0x13])
+        )
+        decoded = json.loads(msg.to_json())
+        assert decoded["name"] == "DaliModuleStatusMessage"
+        assert decoded["part"] == 1
+        assert decoded["channels_on"] == [1]
+        assert decoded["groups_on"] == [0, 1]
+        assert decoded["selected_program_str"] == "summer"
 
 
 class TestSetEdgeColorMessage:
