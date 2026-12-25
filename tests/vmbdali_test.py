@@ -488,3 +488,60 @@ async def test_vmbdali_ignores_0xee_part2_nonzero_bitmask_when_channel1_off(
     assert ch1.get_dimmer_state() == 0
     assert ch1.is_on() is False
     assert callbacks == 0
+
+
+@pytest.mark.asyncio
+async def test_vmbdali_dim_value_status_broadcast() -> None:
+    """Explicit broadcast (channel 81) updates all channels."""
+    module, callbacks = await _make_vmbdali_with_dimmers({1: 10, 2: 10, 3: 10})
+
+    await module.on_message(_dim_value_status_msg(81, [128], address=0x10))
+
+    for ch in (1, 2, 3):
+        assert module.get_channels()[ch].get_channel_info()["state"] == 128
+        callbacks[ch].assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_vmbdali_dim_value_status_broadcast_ignores_trailing_bytes() -> None:
+    """Broadcast with trailing bytes applies channel 81 and ignores channel 82+."""
+    module, callbacks = await _make_vmbdali_with_dimmers({1: 10, 2: 10, 3: 10})
+
+    await module.on_message(_dim_value_status_msg(81, [128, 0], address=0x10))
+
+    for ch in (1, 2, 3):
+        assert module.get_channels()[ch].get_channel_info()["state"] == 128
+        callbacks[ch].assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_vmbdali_dim_value_status_group_spillover_does_not_broadcast() -> None:
+    """Group packet spilling past channel 80 updates valid groups without broadcasting."""
+    module, callbacks = await _make_vmbdali_with_dimmers({1: 42, 2: 42, 3: 42, 4: 42})
+    module.group_members = {13: {1}, 14: {2}, 15: {3}}
+
+    await module.on_message(
+        _dim_value_status_msg(78, [10, 20, 30, 200, 100], address=0x10)
+    )
+
+    assert module.get_channels()[1].get_channel_info()["state"] == 10
+    assert module.get_channels()[2].get_channel_info()["state"] == 20
+    assert module.get_channels()[3].get_channel_info()["state"] == 30
+    assert module.get_channels()[4].get_channel_info()["state"] == 42
+    callbacks[1].assert_awaited_once()
+    callbacks[2].assert_awaited_once()
+    callbacks[3].assert_awaited_once()
+    callbacks[4].assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_vmbdali_dim_value_status_out_of_range_channel_ignored() -> None:
+    """Out-of-range start channels (e.g. 0 or 82) do not modify any channel."""
+    module, callbacks = await _make_vmbdali_with_dimmers({1: 42, 2: 42, 3: 42})
+
+    await module.on_message(_dim_value_status_msg(82, [200], address=0x10))
+    await module.on_message(_dim_value_status_msg(0, [200, 150], address=0x10))
+
+    for ch in (1, 2, 3):
+        assert module.get_channels()[ch].get_channel_info()["state"] == 42
+        callbacks[ch].assert_not_awaited()
