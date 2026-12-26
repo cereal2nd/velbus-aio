@@ -106,13 +106,14 @@ async def apply_command_effect(
 
     if isinstance(effect, SetBrightness):
         percent = int(effect.level)
-        module = ctx.controller.get_module(address)
-        if module is not None:
-            ch = module.get_channels().get(effect.channel)
-            if isinstance(ch, Dimmer):
-                percent = ch.raw_to_percent(percent)
-            elif ch is not None and hasattr(ch, "slider_scale"):
-                percent = int(percent * 100 / ch.slider_scale)
+        if not effect.is_percent:
+            module = ctx.controller.get_module(address)
+            if module is not None:
+                ch = module.get_channels().get(effect.channel)
+                if isinstance(ch, Dimmer):
+                    percent = ch.raw_to_percent(percent)
+                elif ch is not None and hasattr(ch, "slider_scale"):
+                    percent = int(percent * 100 / ch.slider_scale)
         if percent > 0:
             ctx.last_brightness[(address, effect.channel)] = percent
         inputs: dict[str, object] = {"Brightness": percent}

@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from velbusaio.channels._command import _command_message
 from velbusaio.channels._force_inhibit import ForceInhibitSupport
 from velbusaio.channels.base import Channel
+from velbusaio.command_effects import SetBrightness
 from velbusaio.config import ConfigParameter
 from velbusaio.message import Message
 
@@ -60,6 +61,15 @@ def dali_percent_to_raw(percent: float) -> int:
     return max(1, min(_DALI_MAX_RAW, raw))
 
 
+def normalize_brightness_percent(percent: float) -> int:
+    """Normalize a 0..100 percentage to an integer, keeping non-zero values >= 1."""
+    if percent <= 0:
+        return 0
+    if percent >= 100:
+        return 100
+    return max(1, min(100, round(percent)))
+
+
 class Dimmer(ForceInhibitSupport, Channel):
     """A Dimmer channel."""
 
@@ -83,8 +93,9 @@ class Dimmer(ForceInhibitSupport, Channel):
         self.slider_scale = slider_scale
         self.logarithmic = logarithmic
         # VMB4DC has dim values 0(off), 1-99(dimmed), 100(full on)
-        # VMB8DC-20 / VMB2DC-20 / VMB4LEDPWM-20 have linear dim values 0(off), 1-253, 254(full on)
-        # VMBDALI / VMBDALI-20 have logarithmic DALI arc power values 0(off), 1-254(0.1%-100%), 255(unchanged)
+        # VMB8DC-20 / VMB2DC-20 have linear dim values 0(off), 1-253, 254(full on)
+        # VMBDALI / VMBDALI-20 / VMB4LEDPWM-20 have logarithmic (IEC 62386-102)
+        # dim values 0(off), 1-254(0.1%-100%), 255(unchanged) on the raw bus.
 
     def get_categories(self) -> list[str]:
         """Return the categories for this channel."""
@@ -95,6 +106,10 @@ class Dimmer(ForceInhibitSupport, Channel):
     def is_on(self) -> bool:
         """Check if a dimmer is turned on."""
         return self._state != 0
+
+    def _is_manager_transport(self) -> bool:
+        """Return whether the owning module talks to Signum Manager."""
+        return self._module.manager_transport_active() is True
 
     def raw_to_percent(self, raw: int) -> int:
         """Convert a raw bus dim value to a 0..100 integer percentage."""
@@ -109,11 +124,24 @@ class Dimmer(ForceInhibitSupport, Channel):
         return int(percent * self.slider_scale / 100)
 
     def get_dimmer_state(self) -> int:
-        """Return the dimmer state."""
+        """Return the dimmer state as a 0..100 integer percentage."""
+        if self._is_manager_transport():
+            return int(self._state)
         return self.raw_to_percent(self._state)
 
     async def set_dimmer_state(self, slider: float, transitiontime: int = 0) -> None:
         """Set dimmer to slider."""
+        if self._is_manager_transport():
+            await self._module.apply_manager_command_effect(
+                self._address,
+                SetBrightness(
+                    channel=self._num,
+                    level=normalize_brightness_percent(slider),
+                    transition_time=int(transitiontime) or None,
+                    is_percent=True,
+                ),
+            )
+            return
         msg = _command_message(0x07, self._module, self._address)
         setattr(msg, "dimmer_state", self.percent_to_raw(slider))
         setattr(msg, "dimmer_transitiontime", int(transitiontime))

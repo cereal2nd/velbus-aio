@@ -58,6 +58,7 @@ def test_map_dimmer_brightness() -> None:
 
 
 def test_map_logarithmic_dimmer_brightness() -> None:
+    """Signum already translates logarithmic dimmers to 0..100%; store directly."""
     dimmer = Dimmer(
         module=None,  # type: ignore[arg-type]
         num=1,
@@ -70,16 +71,54 @@ def test_map_logarithmic_dimmer_brightness() -> None:
         logarithmic=True,
     )
     assert map_properties_to_update(dimmer, {"Brightness": 0})["state"] == 0
-    assert map_properties_to_update(dimmer, {"Brightness": 1})["state"] == 85
-    assert map_properties_to_update(dimmer, {"Brightness": 25})["state"] == 203
-    assert map_properties_to_update(dimmer, {"Brightness": 50})["state"] == 229
-    assert map_properties_to_update(dimmer, {"Brightness": 75})["state"] == 243
-    assert map_properties_to_update(dimmer, {"Brightness": 100})["state"] == 254
+    assert map_properties_to_update(dimmer, {"Brightness": 0.5})["state"] == 1
+    assert map_properties_to_update(dimmer, {"Brightness": 1})["state"] == 1
+    assert map_properties_to_update(dimmer, {"Brightness": 25})["state"] == 25
+    assert map_properties_to_update(dimmer, {"Brightness": 50})["state"] == 50
+    assert map_properties_to_update(dimmer, {"Brightness": 75})["state"] == 75
+    assert map_properties_to_update(dimmer, {"Brightness": 98})["state"] == 98
+    assert map_properties_to_update(dimmer, {"Brightness": 99})["state"] == 99
+    assert map_properties_to_update(dimmer, {"Brightness": 100})["state"] == 100
+
+
+@pytest.mark.asyncio
+async def test_set_brightness_effect_direct_percent() -> None:
+    """Direct percentage SetBrightness (from Dimmer under Manager) skips raw conversion."""
+    dimmer = Dimmer(
+        module=None,  # type: ignore[arg-type]
+        num=1,
+        name="dali",
+        nameEditable=False,
+        subDevice=False,
+        writer=lambda m: None,  # type: ignore[arg-type, assignment]
+        address=5,
+        slider_scale=254,
+        logarithmic=True,
+    )
+    module = MagicMock()
+    module.get_channels.return_value = {1: dimmer}
+    backend = MagicMock()
+    backend.controller.get_module.return_value = module
+    backend.thing_id_for.return_value = "DALI_CH1"
+    backend.client.invoke_action = AsyncMock()
+
+    ctx = ManagerSendContext(backend=backend)
+    await apply_command_effect(
+        5, SetBrightness(channel=1, level=50, is_percent=True), ctx
+    )
+    await apply_command_effect(
+        5, SetBrightness(channel=1, level=75, is_percent=True), ctx
+    )
+
+    assert backend.client.invoke_action.await_args_list == [
+        (("DALI_CH1", "Brightness", {"Brightness": 50}), {}),
+        (("DALI_CH1", "Brightness", {"Brightness": 75}), {}),
+    ]
 
 
 @pytest.mark.asyncio
 async def test_set_brightness_effect_logarithmic_dimmer() -> None:
-    """Signum SetBrightness effect converts raw DALI levels using the logarithmic curve."""
+    """Raw bus SetBrightness (is_percent=False) converts raw DALI levels via the log curve."""
     dimmer = Dimmer(
         module=None,  # type: ignore[arg-type]
         num=1,

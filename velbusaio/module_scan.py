@@ -496,7 +496,10 @@ class ModuleScanMixin(ModuleMixinState):
                 )
             ):
                 await self._update_channel(chan_num, {"thermostat": True})
-            if chan_data["Type"] == "Dimmer" and "sliderScale" in self._data:
+            if chan_data["Type"] == "Dimmer":
                 dimmer_channel = self._channels[chan_num]
                 if isinstance(dimmer_channel, Dimmer):
-                    dimmer_channel.slider_scale = self._data["sliderScale"]
+                    if "sliderScale" in self._data:
+                        dimmer_channel.slider_scale = self._data["sliderScale"]
+                    if self._data.get("logarithmic"):
+                        dimmer_channel.logarithmic = True

@@ -1,6 +1,6 @@
 """Test cases for the Dimmer channel class"""
 
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
@@ -9,7 +9,9 @@ from velbusaio.channels.dimmer import (
     dali_percent_to_raw,
     dali_raw_to_percent,
     dali_raw_to_percent_float,
+    normalize_brightness_percent,
 )
+from velbusaio.command_effects import SetBrightness
 
 
 class TestDimmer:
@@ -240,3 +242,95 @@ class TestDimmer:
 
             await dimmer.set_dimmer_state(0)
             assert mock_msg.dimmer_state == 0
+
+    @pytest.mark.parametrize(
+        ("percent", "expected"),
+        [
+            (-5, 0),
+            (0, 0),
+            (0.1, 1),
+            (0.4, 1),
+            (1, 1),
+            (50, 50),
+            (75, 75),
+            (98, 98),
+            (99, 99),
+            (100, 100),
+            (120, 100),
+        ],
+    )
+    def test_normalize_brightness_percent(self, percent: float, expected: int):
+        """Manager percent normalization preserves every 0..100 integer and keeps non-zero >= 1."""
+        assert normalize_brightness_percent(percent) == expected
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("logarithmic", [False, True])
+    async def test_dimmer_manager_transport_passes_percent_directly(
+        self, mock_module, mock_writer, logarithmic: bool
+    ):
+        """Under Signum Manager, Dimmer bypasses raw 0..254 conversion on both read and write."""
+        mock_module.manager_transport_active.return_value = True
+        mock_module.apply_manager_command_effect = AsyncMock()
+
+        dimmer = Dimmer(
+            mock_module,
+            1,
+            "Manager Dimmer",
+            False,
+            True,
+            mock_writer,
+            0x05,
+            slider_scale=254,
+            logarithmic=logarithmic,
+        )
+
+        # Every 0..100 integer percentage round-trips with zero drift.
+        for pct in range(101):
+            await dimmer.update({"state": pct})
+            assert dimmer.get_dimmer_state() == pct
+            assert dimmer.is_on() is (pct > 0)
+
+        await dimmer.set_dimmer_state(50)
+        await dimmer.set_dimmer_state(75, transitiontime=5)
+        await dimmer.set_dimmer_state(0.5)
+        await dimmer.set_dimmer_state(0)
+
+        mock_writer.assert_not_called()
+        assert mock_module.apply_manager_command_effect.await_args_list == [
+            (
+                (
+                    0x05,
+                    SetBrightness(
+                        channel=1, level=50, transition_time=None, is_percent=True
+                    ),
+                ),
+                {},
+            ),
+            (
+                (
+                    0x05,
+                    SetBrightness(
+                        channel=1, level=75, transition_time=5, is_percent=True
+                    ),
+                ),
+                {},
+            ),
+            (
+                (
+                    0x05,
+                    SetBrightness(
+                        channel=1, level=1, transition_time=None, is_percent=True
+                    ),
+                ),
+                {},
+            ),
+            (
+                (
+                    0x05,
+                    SetBrightness(
+                        channel=1, level=0, transition_time=None, is_percent=True
+                    ),
+                ),
+                {},
+            ),
+        ]
