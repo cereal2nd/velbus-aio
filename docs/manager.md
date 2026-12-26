@@ -276,18 +276,18 @@ action instead).
 
 ### Supported translations (summary)
 
-| Velbus message family                             | Signum action / property                                                  |
-| ------------------------------------------------- | ------------------------------------------------------------------------- |
-| `PushButtonStatusMessage`                         | `Press`                                                                   |
-| Switch relay on/off                               | `On` / `Off`                                                              |
-| `SetDimmerMessage` / `SetDimmerMessage2`          | `Brightness` (+ optional `DimmerSpeed`; scale via channel `slider_scale`) |
-| `RestoreDimmerMessage`                            | `Brightness` at last non-zero level (default 100)                         |
-| Cover up/down/off/position                        | `Open` / `Close` / `Stop` / `Position`                                    |
-| LED messages                                      | `PUT` property `Led` (`On`, `Off`, `Slow`, `Fast`, `VeryFast`)            |
-| `SetTemperatureMessage`                           | `CurrentTemperature`                                                      |
-| Thermostat mode switches                          | `SwitchToComfortMode`, etc.                                               |
-| `TempSetHeatingMessage` / `TempSetCoolingMessage` | `HeatingMode` / `CoolingMode`                                             |
-| `SelectProgramMessage`                            | module action `SelectProgram`                                             |
+| Velbus message family                             | Signum action / property                                                                               |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `PushButtonStatusMessage`                         | `Press`                                                                                                |
+| Switch relay on/off                               | `On` / `Off`                                                                                           |
+| `SetDimmerMessage` / `SetDimmerMessage2`          | `Brightness` (+ optional `DimmerSpeed`; direct `0–100%` from `Dimmer` or scaled from raw bus messages) |
+| `RestoreDimmerMessage`                            | `Brightness` at last non-zero level (default 100)                                                      |
+| Cover up/down/off/position                        | `Open` / `Close` / `Stop` / `Position`                                                                 |
+| LED messages                                      | `PUT` property `Led` (`On`, `Off`, `Slow`, `Fast`, `VeryFast`)                                         |
+| `SetTemperatureMessage`                           | `CurrentTemperature`                                                                                   |
+| Thermostat mode switches                          | `SwitchToComfortMode`, etc.                                                                            |
+| `TempSetHeatingMessage` / `TempSetCoolingMessage` | `HeatingMode` / `CoolingMode`                                                                          |
+| `SelectProgramMessage`                            | module action `SelectProgram`                                                                          |
 
 Unknown message types are logged at debug and dropped.
 
@@ -299,16 +299,16 @@ if no thing id exists, the send is skipped.
 `map_properties_to_update(channel, properties)` turns Signum JSON properties into
 the internal keys `Module._update_channel` expects, for example:
 
-| Signum property                                       | velbusaio update keys (examples)           |
-| ----------------------------------------------------- | ------------------------------------------ |
-| `On`                                                  | `on`                                       |
-| `Brightness`                                          | `state` (dimmer: scaled by `slider_scale`) |
-| `Position`                                            | `position`                                 |
-| `Up` / `Down` / `Halt`                                | cover `state` codes                        |
-| `Pressed` / `Released` / `LongPressed`                | button `closed`, `on`, `long`              |
-| `Led`                                                 | `led_state`                                |
-| `Temperature`, `TargetTemperature`, `TemperatureMode` | climate fields                             |
-| Counters, sensor values                               | `counter`, `pulses`, `cur`, etc.           |
+| Signum property                                       | velbusaio update keys (examples)                                                         |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `On`                                                  | `on`                                                                                     |
+| `Brightness`                                          | `state` (dimmer: `0–100%` stored directly; Signum already translates logarithmic curves) |
+| `Position`                                            | `position`                                                                               |
+| `Up` / `Down` / `Halt`                                | cover `state` codes                                                                      |
+| `Pressed` / `Released` / `LongPressed`                | button `closed`, `on`, `long`                                                            |
+| `Led`                                                 | `led_state`                                                                              |
+| `Temperature`, `TargetTemperature`, `TemperatureMode` | climate fields                                                                           |
+| Counters, sensor values                               | `counter`, `pulses`, `cur`, etc.                                                         |
 
 `map_module_properties` handles module-level keys such as `LightSensorValue` and
 `Program`.

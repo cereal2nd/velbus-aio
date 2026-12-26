@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from velbusaio.bus.manager import channel_remap
 from velbusaio.channels import ButtonCounter, Channel, Dimmer
+from velbusaio.channels.dimmer import normalize_brightness_percent
 from velbusaio.command_registry import MODULE_DIRECTORY
-from velbusaio.module import Module
+
+if TYPE_CHECKING:
+    from velbusaio.module import Module
 
 CHANNEL_REMAPS = channel_remap.CHANNEL_REMAPS
 remap_channel_number = channel_remap.remap_channel_number
@@ -164,8 +167,11 @@ def map_properties_to_update(
         updates["on"] = bool(properties["On"])
     if "Brightness" in properties:
         if isinstance(channel, Dimmer):
-            percent = int(properties["Brightness"])
-            updates["state"] = int(percent * channel.slider_scale / 100)
+            # Signum Manager already translates raw bus levels (including the
+            # logarithmic curve for DALI and VMB4LEDPWM-20) into 0..100%.
+            updates["state"] = normalize_brightness_percent(
+                float(properties["Brightness"])
+            )
         else:
             updates["state"] = properties["Brightness"]
     if "Position" in properties:

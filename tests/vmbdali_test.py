@@ -146,6 +146,7 @@ async def _make_vmbdali_with_dimmers(
             writer,
             module_address,
             slider_scale=254,
+            logarithmic=True,
         )
         dimmer._state = initial_state
         cb = AsyncMock()
@@ -360,23 +361,23 @@ async def test_vmbdali_cached_dimmer_preserved_on_subsequent_device_type_msg(tmp
         callback_levels.append(dimmer.get_dimmer_state())
 
     dimmer.on_status_update(on_update)
-    await module.on_message(_dim_value_status_msg(1, [127]))
+    await module.on_message(_dim_value_status_msg(1, [203]))
     assert dimmer.is_on() is True
-    assert dimmer.get_dimmer_state() == 50
-    assert callback_levels == [50]
+    assert dimmer.get_dimmer_state() == 25
+    assert callback_levels == [25]
 
     # Another 0xE8 arrives later (e.g. VelbusLink scan / another client querying 0xE7).
     await module.on_message(_device_type_msg(1, DeviceType.LedModule))
 
     assert module.get_channels()[1] is dimmer
-    assert dimmer.get_dimmer_state() == 50
+    assert dimmer.get_dimmer_state() == 25
     assert dimmer.get_name() == "Kitchen Spot"
     assert writer.sent == []
 
     # Subsequent DimValueStatus must still invoke the registered callback.
     await module.on_message(_dim_value_status_msg(1, [254]))
     assert dimmer.get_dimmer_state() == 100
-    assert callback_levels == [50, 100]
+    assert callback_levels == [25, 100]
 
 
 @pytest.mark.asyncio
@@ -402,20 +403,20 @@ async def test_vmbdali_uncached_dimmer_preserved_on_subsequent_device_type_msg(
         callback_levels.append(dimmer.get_dimmer_state())
 
     dimmer.on_status_update(on_update)
-    await module.on_message(_dim_value_status_msg(2, [127]))
-    assert dimmer.get_dimmer_state() == 50
-    assert callback_levels == [50]
+    await module.on_message(_dim_value_status_msg(2, [203]))
+    assert dimmer.get_dimmer_state() == 25
+    assert callback_levels == [25]
 
     # Second 0xE8 must keep the exact same Dimmer and send no extra name request.
     await module.on_message(_device_type_msg(2, DeviceType.Dimmer))
 
     assert module.get_channels()[2] is dimmer
-    assert dimmer.get_dimmer_state() == 50
+    assert dimmer.get_dimmer_state() == 25
     assert writer.sent == []
 
     await module.on_message(_dim_value_status_msg(2, [254]))
     assert dimmer.get_dimmer_state() == 100
-    assert callback_levels == [50, 100]
+    assert callback_levels == [25, 100]
 
 
 @pytest.mark.asyncio
@@ -448,6 +449,7 @@ async def test_vmbdali_initial_load_with_cached_dimmer_replaces_placeholder_and_
         assert dimmer.get_name() == expected_name
         assert dimmer.is_loaded() is True
         assert dimmer.slider_scale == 254
+        assert dimmer.logarithmic is True
 
     assert writer.sent == []
 
@@ -614,7 +616,7 @@ async def test_vmbdali_ignores_0xee_dimmer_status_when_channel1_on(dali_type: in
     await module.on_message(part2)
 
     assert ch1.get_channel_info()["state"] == 200
-    assert ch1.get_dimmer_state() == int(200 * 100 / 254)
+    assert ch1.get_dimmer_state() == 23
     assert ch1.is_on() is True
     assert callbacks == 0
 
@@ -702,3 +704,28 @@ async def test_vmbdali_dim_value_status_out_of_range_channel_ignored() -> None:
     for ch in (1, 2, 3):
         assert module.get_channels()[ch].get_channel_info()["state"] == 42
         callbacks[ch].assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("dali_type", [0x45, 0x5A])
+async def test_vmbdali_dimmer_uses_logarithmic_curve(dali_type: int) -> None:
+    """VmbDali channels map raw DALI levels using the IEC 62386-102 logarithmic curve."""
+    module, ch1 = await _make_vmbdali_with_dimmer_ch1(dali_type, initial_state=0)
+    assert ch1.slider_scale == 254
+    assert ch1.logarithmic is True
+
+    # Incoming DimValueStatus raw values match VMBDALI protocol table percentages.
+    for raw, expected_pct in ((0, 0), (1, 1), (85, 1), (97, 1), (203, 25), (229, 51), (243, 74), (254, 100)):
+        await module.on_message(_dim_value_status_msg(1, [raw], address=module.get_address()))
+        assert ch1.get_dimmer_state() == expected_pct
+
+    # Outgoing set_dimmer_state encodes percentage back to DALI arc power level.
+    writer = module._writer
+    assert isinstance(writer, MockWriter)
+    writer.sent.clear()
+    await ch1.set_dimmer_state(1)
+    await ch1.set_dimmer_state(25)
+    await ch1.set_dimmer_state(50)
+    await ch1.set_dimmer_state(75)
+    await ch1.set_dimmer_state(100)
+    assert [msg.dimmer_state for msg in writer.sent] == [85, 203, 229, 243, 254]

@@ -676,58 +676,63 @@ class VmbDali(Module):
         setattr(msg, "settings", None)  # all
         await self._writer(msg)
 
+    async def _handle_dali_device_setting(self, message: DaliDeviceSettingMsg) -> None:
+        """Process a DALI device settings (0xE8) message."""
+        if isinstance(message.data, DaliDeviceTypeMsg):
+            if message.data.device_type == DaliDeviceType.NoDevicePresent:
+                if message.channel in self._channels:
+                    del self._channels[message.channel]
+            elif not isinstance(self._channels.get(message.channel), Dimmer):
+                # Any present DALI device (LedModule, Dimmer, and the other
+                # lamp types) is exposed as a dimmable channel. Only
+                # NoDevicePresent slots are removed above.
+                # Keep an existing Dimmer intact so registered callbacks
+                # and current state survive subsequent 0xE8 messages.
+                cache = self._loaded_cache
+                if (
+                    "channels" in cache
+                    and str(message.channel) in cache["channels"]
+                    and cache["channels"][str(message.channel)]["type"] == "Dimmer"
+                ):
+                    # If we have a cached dimmer channel, use that name
+                    name = cache["channels"][str(message.channel)]["name"]
+                    self._channels[message.channel] = Dimmer(
+                        self,
+                        message.channel,
+                        name,
+                        False,  # set False to enable an already loaded Dimmer
+                        True,
+                        self._writer,
+                        self._address,
+                        slider_scale=254,
+                        logarithmic=True,
+                    )
+                else:
+                    # New or changed type, replace channel:
+                    self._channels[message.channel] = Dimmer(
+                        self,
+                        message.channel,
+                        "",
+                        True,
+                        True,
+                        self._writer,
+                        self._address,
+                        slider_scale=254,
+                        logarithmic=True,
+                    )
+                    await self._request_single_channel_name(message.channel)
+        elif isinstance(message.data, MemberOfGroupMsg):
+            for group in range(15 + 1):
+                this_group_members = self.group_members.setdefault(group, set())
+                if message.data.member_of_group[group]:
+                    this_group_members.add(message.channel)
+                elif message.channel in this_group_members:
+                    this_group_members.remove(message.channel)
+
     async def on_message(self, message: Message) -> None:
         """Process received message."""
         if isinstance(message, DaliDeviceSettingMsg):
-            if isinstance(message.data, DaliDeviceTypeMsg):
-                if message.data.device_type == DaliDeviceType.NoDevicePresent:
-                    if message.channel in self._channels:
-                        del self._channels[message.channel]
-                elif not isinstance(self._channels.get(message.channel), Dimmer):
-                    # Any present DALI device (LedModule, Dimmer, and the other
-                    # lamp types) is exposed as a dimmable channel. Only
-                    # NoDevicePresent slots are removed above.
-                    # Keep an existing Dimmer intact so registered callbacks
-                    # and current state survive subsequent 0xE8 messages.
-                    cache = self._loaded_cache
-                    if (
-                        "channels" in cache
-                        and str(message.channel) in cache["channels"]
-                        and cache["channels"][str(message.channel)]["type"] == "Dimmer"
-                    ):
-                        # If we have a cached dimmer channel, use that name
-                        name = cache["channels"][str(message.channel)]["name"]
-                        self._channels[message.channel] = Dimmer(
-                            self,
-                            message.channel,
-                            name,
-                            False,  # set False to enable an already loaded Dimmer
-                            True,
-                            self._writer,
-                            self._address,
-                            slider_scale=254,
-                        )
-                    else:
-                        # New or changed type, replace channel:
-                        self._channels[message.channel] = Dimmer(
-                            self,
-                            message.channel,
-                            "",
-                            True,
-                            True,
-                            self._writer,
-                            self._address,
-                            slider_scale=254,
-                        )
-                        await self._request_single_channel_name(message.channel)
-
-            elif isinstance(message.data, MemberOfGroupMsg):
-                for group in range(15 + 1):
-                    this_group_members = self.group_members.setdefault(group, set())
-                    if message.data.member_of_group[group]:
-                        this_group_members.add(message.channel)
-                    elif message.channel in this_group_members:
-                        this_group_members.remove(message.channel)
+            await self._handle_dali_device_setting(message)
 
         elif isinstance(message, PushButtonStatusMessage):
             _channel_offset = self.calc_channel_offset(message.address)
