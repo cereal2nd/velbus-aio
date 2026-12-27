@@ -702,3 +702,30 @@ async def test_vmbdali_dim_value_status_out_of_range_channel_ignored() -> None:
     for ch in (1, 2, 3):
         assert module.get_channels()[ch].get_channel_info()["state"] == 42
         callbacks[ch].assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_vmbdali_device_present_creates_dimmer():
+    """Device type 127 (device present) turns a placeholder into a Dimmer."""
+    module, _writer = await _init_dali()
+
+    await module.on_message(_device_type_msg(1, DeviceType.DevicePresent))
+
+    assert isinstance(module.get_channels()[1], Dimmer)
+
+
+@pytest.mark.asyncio
+async def test_vmbdali_address_conflict_keeps_dimmer_and_warns(caplog):
+    """An address conflict is exposed as a Dimmer and logged, also on repeats."""
+    module, _writer = await _init_dali()
+
+    await module.on_message(_device_type_msg(3, DeviceType.AddressConflict))
+    dimmer = module.get_channels()[3]
+    assert isinstance(dimmer, Dimmer)
+    assert "DALI address conflict" in caplog.text
+    assert "(DALI address A2)" in caplog.text
+
+    caplog.clear()
+    await module.on_message(_device_type_msg(3, DeviceType.AddressConflict))
+    assert module.get_channels()[3] is dimmer
+    assert "DALI address conflict" in caplog.text

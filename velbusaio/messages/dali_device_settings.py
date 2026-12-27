@@ -83,7 +83,8 @@ class DeviceType(enum.Enum):
     Relay = 7
     ColorControl = 8
     Sequencer = 9
-    DevicePresent = 254
+    DevicePresent = 127
+    AddressConflict = 254
     NoDevicePresent = 255
 
 

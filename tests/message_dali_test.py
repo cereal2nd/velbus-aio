@@ -58,6 +58,21 @@ class TestDaliDeviceSettingMsg:
         assert msg.data.device_type == DeviceType.LedModule
         assert msg.to_json_basic()["data"]["device_type"] == "LedModule"
 
+    @pytest.mark.parametrize(
+        ("raw", "device_type"),
+        [
+            (127, DeviceType.DevicePresent),
+            (254, DeviceType.AddressConflict),
+            (255, DeviceType.NoDevicePresent),
+        ],
+    )
+    def test_populate_device_presence(self, raw, device_type):
+        """Test the device presence values of the protocol."""
+        msg = DaliDeviceSettingMsg()
+        msg.populate(PRIORITY_LOW, 0x01, False, bytes([0x01, 0x19, raw]))
+        assert isinstance(msg.data, DeviceTypeMsg)
+        assert msg.data.device_type == device_type
+
     def test_populate_member_of_group(self):
         """Test Populate member of group."""
         msg = DaliDeviceSettingMsg()

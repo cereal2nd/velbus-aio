@@ -718,6 +718,11 @@ class VmbDali(Module):
             if message.channel in self._channels:
                 del self._channels[message.channel]
             return
+        if device_type_msg.device_type == DaliDeviceType.AddressConflict:
+            self._log.warning(
+                f"DALI address conflict on module {h2(self._address)}, "
+                f"channel {message.channel} (DALI address A{message.channel - 1})"
+            )
         if isinstance(self._channels.get(message.channel), Dimmer):
             return
         # Any present DALI device (LedModule, Dimmer, and the other lamp types)
