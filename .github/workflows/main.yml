@@ -2,6 +2,9 @@ name: Python checks
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -11,11 +14,12 @@ jobs:
         python-version: ["3.13", "3.14"]
     steps:
       - name: Checkout reposistory
-        uses: actions/checkout@master
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
+          persist-credentials: false
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install requirements
@@ -30,7 +34,7 @@ jobs:
         run: |
           pip install "mypy>=1.14"
           mypy velbusaio
-      - uses: pre-commit/action@v3.0.1
+      - uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
       - name: Run testcases
         run: pytest
       - name: Build binary wheel and a source tarball
