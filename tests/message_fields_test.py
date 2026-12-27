@@ -20,6 +20,7 @@ from velbusaio.message_fields import (
     Int24Field,
     RawTailField,
     StringField,
+    TemperatureField,
 )
 
 
@@ -99,6 +100,24 @@ class TestIntFields:
         data = bytes([0x00, 0x00, 0x05])
         assert field.parse(data) == 5
         assert field.serialize(5) == data
+
+
+class TestTemperatureField:
+    """Tests for TemperatureField."""
+
+    def test_round_trip(self):
+        """Test every 11-bit two's complement value, in steps of 0.0625 degrees."""
+        field = TemperatureField(0)
+        for steps in range(-1024, 1024):
+            data = ((steps & 0x7FF) << 5).to_bytes(2, "big")
+            assert field.parse(data) == steps * 0.0625
+            assert field.serialize(steps * 0.0625) == data
+
+    def test_lower_bits_ignored(self):
+        """Test the lower 5 bits do not change the value."""
+        field = TemperatureField(0)
+        assert field.parse(bytes([0x2F, 0x1F])) == 23.5
+        assert field.parse(bytes([0xFF, 0xFF])) == -0.0625
 
 
 class TestStringField:
