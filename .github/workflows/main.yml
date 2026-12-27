@@ -22,8 +22,6 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install requirements
-        run: pip install -r requirements.txt
       - name: Install pytest
         run: |
           pip install pytest
@@ -37,15 +35,13 @@ jobs:
       - uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
       - name: Run testcases
         run: pytest
-      - name: Build binary wheel and a source tarball
-        run: python setup.py sdist
       - name: Install pypa/build
         run: >-
           python -m
           pip install
           build
           --user
-      - name: Build a binary wheel and a source tarballd
+      - name: Build a binary wheel and a source tarball
         run: >-
           python -m
           build

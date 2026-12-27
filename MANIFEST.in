@@ -1,6 +1,5 @@
 include LICENSE
 include README.md
-include requirements.txt
 include velbusaio/py.typed
 include velbusaio/module_spec/*
 include velbusaio/action_catalogs/*
