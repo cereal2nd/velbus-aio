@@ -16,6 +16,9 @@ This document should get you up and running with your development environment.
 
 3. Install the development dependencies: `pip install -e ".[dev]"`
 
+   CI installs the exact versions from `uv.lock` (`uv sync --locked --extra dev`).
+   If you change the dependencies in `pyproject.toml`, run `uv lock` and commit the result.
+
 4. Prepare your changes
 
 5. Run the tests to check if everything still works as expected: `pytest`
