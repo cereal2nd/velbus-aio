@@ -19,7 +19,6 @@ from velbusaio.const import SLEEP_TIME
 from velbusaio.exceptions import VelbusConnectionFailed
 from velbusaio.message import Message
 from velbusaio.messages.set_date import SetDate
-from velbusaio.messages.set_daylight_saving import SetDaylightSaving
 from velbusaio.messages.set_realtime_clock import SetRealtimeClock
 from velbusaio.protocol import VelbusProtocol
 from velbusaio.raw_message import RawMessage
@@ -286,16 +285,10 @@ class RawBusBackend:
         """Send RTC and calendar messages on the bus."""
         if dt is None:
             dt = datetime.datetime.now()
-        dst = dt.dst()
-        if dst is not None:
-            is_dst = dst != datetime.timedelta(0)
-        else:
-            is_dst = bool(time.localtime().tm_isdst)
         await self.send(
             SetRealtimeClock(wday=dt.weekday(), hour=dt.hour, min=dt.minute)
         )
         await self.send(SetDate(day=dt.day, mon=dt.month, year=dt.year))
-        await self.send(SetDaylightSaving(ds=not is_dst))
 
     def schedule_reconnect(self) -> None:
         """Retry ``connect()`` until it succeeds or auto-reconnect is off."""
