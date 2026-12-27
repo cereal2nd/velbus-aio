@@ -39,11 +39,19 @@ class TestMeteoRawMessage:
         """Test Populate."""
         msg = MeteoRawMessage()
         msg.populate(
-            PRIORITY_LOW, 0x01, False, bytes([0x00, 0x20, 0x00, 0x20, 0x00, 0x20])
+            PRIORITY_LOW, 0x01, False, bytes([0x00, 0x0C, 0x04, 0xB0, 0x00, 0x7B])
         )
-        assert msg.rain == 0.1
-        assert msg.light == 1.0
-        assert msg.wind == 0.1
+        assert msg.rain == 1.2
+        assert msg.light == 1200
+        assert msg.wind == 12.3
+
+    def test_populate_full_range(self):
+        """Test Populate uses all 16 bits of each value."""
+        msg = MeteoRawMessage()
+        msg.populate(PRIORITY_LOW, 0x01, False, bytes([0xFF] * 6))
+        assert msg.rain == 6553.5
+        assert msg.light == 65535
+        assert msg.wind == 6553.5
 
 
 class TestSensorRawMessage:
