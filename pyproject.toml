@@ -1,9 +1,9 @@
 [build-system]
-requires = ["setuptools", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 
 [project]
 name = "velbus-aio"
-license = {text = "MIT"}
+license = "Apache-2.0"
 version = "2026.12.3"
 description = "Asyncio Python library to control the Velbus home automation system."
 readme = "README.md"
@@ -69,6 +69,7 @@ commit_message = "bump version {old_version} -> {new_version}"
 commit = true
 tag = true
 push = true
+pre_commit_hook = "scripts/bumpver_lock.sh"
 
 [tool.bumpver.file_patterns]
 "pyproject.toml" = [
