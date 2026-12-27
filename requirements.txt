@@ -1,5 +1,0 @@
-anyio
-beautifulsoup4
-lxml
-serialx
-setuptools

@@ -14,7 +14,7 @@ This document should get you up and running with your development environment.
    `source venv/bin/activate`.
    Your prompt will be prefixed with `(venv)` to indicate the virtual environment is active.
 
-3. Install the development dependencies: `pip install -r requirements-dev.txt`
+3. Install the development dependencies: `pip install -e ".[dev]"`
 
 4. Prepare your changes
 
