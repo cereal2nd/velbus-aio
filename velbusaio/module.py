@@ -679,88 +679,13 @@ class VmbDali(Module):
     async def on_message(self, message: Message) -> None:
         """Process received message."""
         if isinstance(message, DaliDeviceSettingMsg):
-            if isinstance(message.data, DaliDeviceTypeMsg):
-                if message.data.device_type == DaliDeviceType.NoDevicePresent:
-                    if message.channel in self._channels:
-                        del self._channels[message.channel]
-                elif not isinstance(self._channels.get(message.channel), Dimmer):
-                    # Any present DALI device (LedModule, Dimmer, and the other
-                    # lamp types) is exposed as a dimmable channel. Only
-                    # NoDevicePresent slots are removed above.
-                    # Keep an existing Dimmer intact so registered callbacks
-                    # and current state survive subsequent 0xE8 messages.
-                    cache = self._loaded_cache
-                    if (
-                        "channels" in cache
-                        and str(message.channel) in cache["channels"]
-                        and cache["channels"][str(message.channel)]["type"] == "Dimmer"
-                    ):
-                        # If we have a cached dimmer channel, use that name
-                        name = cache["channels"][str(message.channel)]["name"]
-                        self._channels[message.channel] = Dimmer(
-                            self,
-                            message.channel,
-                            name,
-                            False,  # set False to enable an already loaded Dimmer
-                            True,
-                            self._writer,
-                            self._address,
-                            slider_scale=254,
-                        )
-                    else:
-                        # New or changed type, replace channel:
-                        self._channels[message.channel] = Dimmer(
-                            self,
-                            message.channel,
-                            "",
-                            True,
-                            True,
-                            self._writer,
-                            self._address,
-                            slider_scale=254,
-                        )
-                        await self._request_single_channel_name(message.channel)
-
-            elif isinstance(message.data, MemberOfGroupMsg):
-                for group in range(15 + 1):
-                    this_group_members = self.group_members.setdefault(group, set())
-                    if message.data.member_of_group[group]:
-                        this_group_members.add(message.channel)
-                    elif message.channel in this_group_members:
-                        this_group_members.remove(message.channel)
-
+            await self._handle_dali_device_setting(message)
         elif isinstance(message, PushButtonStatusMessage):
-            _channel_offset = self.calc_channel_offset(message.address)
-            for channel in message.opened:
-                if _channel_offset + channel > 64:  # ignore groups
-                    continue
-                await self._update_channel((_channel_offset + channel), {"state": 0})
-            # ignore message.closed: we don't know at what dimlevel they're started
-
+            await self._handle_dali_push_button_status(message)
         elif isinstance(message, DimValueStatus):
-            if 1 <= message.channel <= 81:
-                for channel, dim_value in message.iter_channel_values():
-                    if channel <= 64:  # channel
-                        await self._update_channel(channel, {"state": dim_value})
-                    elif channel <= 80:  # group
-                        group_num = channel - 65
-                        for chan in self.group_members.get(group_num, []):
-                            await self._update_channel(chan, {"state": dim_value})
-                    elif message.channel == 81 and channel == 81:  # broadcast
-                        for channel_obj in self._channels.values():
-                            await channel_obj.update({"state": dim_value})
-
+            await self._handle_dali_dim_value_status(message)
         elif isinstance(message, DaliModuleStatusMessage):
-            for channel in message.channels_off:
-                if channel in self._channels:
-                    await self._update_channel(channel, {"state": 0})
-            if message.part == 1 and "selected_program" in self._properties:
-                await self._update_property(
-                    "selected_program",
-                    {"selected_program_str": message.selected_program_str},
-                )
-            self._got_status.set()
-
+            await self._handle_dali_module_status(message)
         elif isinstance(
             message,
             (
@@ -776,10 +701,106 @@ class VmbDali(Module):
             ),
         ):
             pass
-
         else:
             return await super().on_message(message)
         return None
+
+    async def _handle_dali_device_setting(self, message: DaliDeviceSettingMsg) -> None:
+        if isinstance(message.data, DaliDeviceTypeMsg):
+            await self._handle_dali_device_type_setting(message, message.data)
+        elif isinstance(message.data, MemberOfGroupMsg):
+            self._apply_dali_group_membership(message.channel, message.data)
+
+    async def _handle_dali_device_type_setting(
+        self, message: DaliDeviceSettingMsg, device_type_msg: DaliDeviceTypeMsg
+    ) -> None:
+        if device_type_msg.device_type == DaliDeviceType.NoDevicePresent:
+            if message.channel in self._channels:
+                del self._channels[message.channel]
+            return
+        if isinstance(self._channels.get(message.channel), Dimmer):
+            return
+        # Any present DALI device (LedModule, Dimmer, and the other lamp types)
+        # is exposed as a dimmable channel. Only NoDevicePresent slots are
+        # removed above. Keep an existing Dimmer intact so registered callbacks
+        # and current state survive subsequent 0xE8 messages.
+        cache = self._loaded_cache
+        cached_dimmer = (
+            "channels" in cache
+            and str(message.channel) in cache["channels"]
+            and cache["channels"][str(message.channel)]["type"] == "Dimmer"
+        )
+        if cached_dimmer:
+            name = cache["channels"][str(message.channel)]["name"]
+            self._channels[message.channel] = Dimmer(
+                self,
+                message.channel,
+                name,
+                False,  # set False to enable an already loaded Dimmer
+                True,
+                self._writer,
+                self._address,
+                slider_scale=254,
+            )
+            return
+        self._channels[message.channel] = Dimmer(
+            self,
+            message.channel,
+            "",
+            True,
+            True,
+            self._writer,
+            self._address,
+            slider_scale=254,
+        )
+        await self._request_single_channel_name(message.channel)
+
+    def _apply_dali_group_membership(
+        self, channel: int, membership: MemberOfGroupMsg
+    ) -> None:
+        for group in range(15 + 1):
+            this_group_members = self.group_members.setdefault(group, set())
+            if membership.member_of_group[group]:
+                this_group_members.add(channel)
+            elif channel in this_group_members:
+                this_group_members.remove(channel)
+
+    async def _handle_dali_push_button_status(
+        self, message: PushButtonStatusMessage
+    ) -> None:
+        _channel_offset = self.calc_channel_offset(message.address)
+        for channel in message.opened:
+            if _channel_offset + channel > 64:  # ignore groups
+                continue
+            await self._update_channel((_channel_offset + channel), {"state": 0})
+        # ignore message.closed: we don't know at what dimlevel they're started
+
+    async def _handle_dali_dim_value_status(self, message: DimValueStatus) -> None:
+        if not 1 <= message.channel <= 81:
+            return
+        for channel, dim_value in message.iter_channel_values():
+            if channel <= 64:  # channel
+                await self._update_channel(channel, {"state": dim_value})
+            elif channel <= 80:  # group
+                group_num = channel - 65
+                for chan in self.group_members.get(group_num, []):
+                    await self._update_channel(chan, {"state": dim_value})
+            elif message.channel == 81 and channel == 81:  # broadcast
+                for channel_obj in self._channels.values():
+                    await channel_obj.update({"state": dim_value})
+
+    async def _handle_dali_module_status(
+        self, message: DaliModuleStatusMessage
+    ) -> None:
+        for channel in message.channels_off:
+            if channel in self._channels:
+                await self._update_channel(channel, {"state": 0})
+        if message.part == 1 and "selected_program" in self._properties:
+            await self._update_property(
+                "selected_program",
+                {"selected_program_str": message.selected_program_str},
+            )
+        self._got_status.set()
 
     async def _request_channel_name(self) -> None:
         # Channel names are requested after channel scan
