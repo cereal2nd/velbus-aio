@@ -9,6 +9,7 @@ from typing import Any
 from velbusaio.channels import (
     Button,
     ButtonCounter,
+    Dimmer,
     Sensor,
     Temperature as TemperatureChannelType,
 )
@@ -50,6 +51,7 @@ from velbusaio.messages.counter_value import CounterValueMessage
 from velbusaio.messages.cover_position import CoverPosMessage
 from velbusaio.messages.dim_value_status import DimValueStatus
 from velbusaio.messages.dimmer_channel_status import DimmerChannelStatusMessage
+from velbusaio.messages.dimmer_module_status import DimmerModuleStatusMessage
 from velbusaio.messages.dimmer_status import DimmerStatusMessage
 from velbusaio.messages.fast_blinking_led import FastBlinkingLedMessage
 from velbusaio.messages.forced_off import ForcedOff
@@ -140,6 +142,7 @@ class ModuleMessageHandlersMixin(ModuleMixinState):
             # Dimmer and blind messages
             DimmerChannelStatusMessage: self._handle_dimmer_status,
             DimmerStatusMessage: self._handle_dimmer_status,
+            DimmerModuleStatusMessage: self._handle_dimmer_module_status,
             SliderStatusMessage: self._handle_slider_status,
             BlindStatusNgMessage: self._handle_blind_status_ng,
             BlindStatusNg20Message: self._handle_blind_status_ng20,
@@ -519,6 +522,32 @@ class ModuleMessageHandlersMixin(ModuleMixinState):
                 }
             )
         await self._update_channel(channel, updates)
+
+    async def _handle_dimmer_module_status(
+        self, message: DimmerModuleStatusMessage
+    ) -> None:
+        """Handle the status of all channels of a multi channel dimmer.
+
+        The dim levels are left alone, they are reported by DimValueStatus.
+        """
+        for channel_id in range(1, 9):
+            channel = self._translate_channel_name(channel_id)
+            if not isinstance(self._channels.get(channel), Dimmer):
+                continue
+            await self._update_channel(
+                channel,
+                {
+                    "inhibit": message.is_inhibited(channel_id),
+                    "forced_on": message.is_forced_on(channel_id),
+                    "forced_off": message.is_forced_off(channel_id),
+                    "disabled": message.is_program_disabled(channel_id),
+                },
+            )
+        if "selected_program" in self._properties:
+            await self._update_property(
+                "selected_program",
+                {"selected_program_str": message.selected_program_str},
+            )
 
     async def _handle_slider_status(self, message: SliderStatusMessage) -> None:
         """Handle slider status messages."""
