@@ -10,7 +10,6 @@ import pytest
 
 from velbusaio.controller import Velbus
 from velbusaio.messages.set_date import SetDate
-from velbusaio.messages.set_daylight_saving import SetDaylightSaving
 from velbusaio.messages.set_realtime_clock import SetRealtimeClock
 
 
@@ -26,7 +25,7 @@ async def test_sync_clock_uses_passed_aware_datetime() -> None:
 
     await velbus.sync_clock(dt)
 
-    assert backend_send.await_count == 3
+    assert backend_send.await_count == 2
     calls = [call.args[0] for call in backend_send.await_args_list]
 
     assert isinstance(calls[0], SetRealtimeClock)
@@ -39,6 +38,18 @@ async def test_sync_clock_uses_passed_aware_datetime() -> None:
     assert calls[1]._mon == 2
     assert calls[1]._year == 2025
 
-    assert isinstance(calls[2], SetDaylightSaving)
-    # ds=1 means standard time (inverted from is_dst in controller)
-    assert calls[2]._ds == 1
+
+@pytest.mark.parametrize("month", [1, 7])
+@pytest.mark.asyncio
+async def test_sync_clock_leaves_daylight_saving_setting_alone(month: int) -> None:
+    """The module's automatic daylight saving setting is never written."""
+    velbus = Velbus("")
+    backend_send = AsyncMock()
+    velbus._backend.send = backend_send
+
+    dt = datetime.datetime(2025, month, 21, 13, 30, tzinfo=ZoneInfo("Europe/Brussels"))
+
+    await velbus.sync_clock(dt)
+
+    sent = [type(call.args[0]) for call in backend_send.await_args_list]
+    assert sent == [SetRealtimeClock, SetDate]
