@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from velbusaio.const import PRIORITY_LOW
 from velbusaio.messages.raw import MeteoRawMessage, SensorRawMessage
 from velbusaio.messages.sensor_temperature import SensorTemperatureMessage
@@ -23,13 +25,30 @@ class TestSensorTemperatureMessage:
         assert msg.getMinTemp() == 0.5
         assert msg.getMaxTemp() == 1.5
 
-    def test_negative_temperature(self):
-        """Test Negative temperature."""
+    # The protocol manuals print 63.5 for 7F E0 and -0.5 for FE 00. Both are
+    # misprints: they do not fit the documented two's complement format.
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            ([0x7F, 0xE0], 63.9375),
+            ([0xFF, 0xE0], -0.0625),
+            ([0xFF, 0xFF], -0.0625),
+            ([0xFF, 0x60], -0.3125),
+            ([0xFF, 0x00], -0.5),
+            ([0xFE, 0x00], -1.0),
+            ([0xF6, 0x00], -5.0),
+            ([0x92, 0x00], -55.0),
+            ([0x92, 0x1F], -55.0),
+            ([0x80, 0x00], -64.0),
+        ],
+    )
+    def test_populate_signed(self, raw, expected):
+        """Test Populate with the highest value and values below zero."""
         msg = SensorTemperatureMessage()
-        msg.populate(
-            PRIORITY_LOW, 0x01, False, bytes([0x80, 0x00, 0x00, 0x00, 0x00, 0x00])
-        )
-        assert msg.cur < 0
+        msg.populate(PRIORITY_LOW, 0x01, False, bytes(raw * 3))
+        assert msg.getCurTemp() == expected
+        assert msg.getMinTemp() == expected
+        assert msg.getMaxTemp() == expected
 
 
 class TestMeteoRawMessage:
@@ -39,11 +58,19 @@ class TestMeteoRawMessage:
         """Test Populate."""
         msg = MeteoRawMessage()
         msg.populate(
-            PRIORITY_LOW, 0x01, False, bytes([0x00, 0x20, 0x00, 0x20, 0x00, 0x20])
+            PRIORITY_LOW, 0x01, False, bytes([0x00, 0x0C, 0x04, 0xB0, 0x00, 0x7B])
         )
-        assert msg.rain == 0.1
-        assert msg.light == 1.0
-        assert msg.wind == 0.1
+        assert msg.rain == 1.2
+        assert msg.light == 1200
+        assert msg.wind == 12.3
+
+    def test_populate_full_range(self):
+        """Test Populate uses all 16 bits of each value."""
+        msg = MeteoRawMessage()
+        msg.populate(PRIORITY_LOW, 0x01, False, bytes([0xFF] * 6))
+        assert msg.rain == 6553.5
+        assert msg.light == 65535
+        assert msg.wind == 6553.5
 
 
 class TestSensorRawMessage:

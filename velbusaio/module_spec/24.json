@@ -35,6 +35,7 @@
     "E4": "SetTemperatureMessage",
     "E7": "TempSensorSettingsRequest",
     "E8": "TempSensorSettingsPart1",
+    "EE": "DimmerModuleStatusMessage",
     "EF": "ChannelNameRequestMessage",
     "F0": "ChannelNamePart1Message2",
     "F1": "ChannelNamePart2Message2",

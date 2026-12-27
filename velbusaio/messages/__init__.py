@@ -47,8 +47,10 @@ from velbusaio.messages.cover_off import CoverOffMessage, CoverOffMessage2
 from velbusaio.messages.cover_position import CoverPosMessage
 from velbusaio.messages.cover_up import CoverUpMessage, CoverUpMessage2
 from velbusaio.messages.dali_device_settings import DaliDeviceSettingMsg
+from velbusaio.messages.dali_module_status import DaliModuleStatusMessage
 from velbusaio.messages.dim_value_status import DimValueStatus
 from velbusaio.messages.dimmer_channel_status import DimmerChannelStatusMessage
+from velbusaio.messages.dimmer_module_status import DimmerModuleStatusMessage
 from velbusaio.messages.dimmer_status import DimmerStatusMessage
 from velbusaio.messages.fast_blinking_led import FastBlinkingLedMessage
 from velbusaio.messages.forced_off import ForcedOff
@@ -155,8 +157,10 @@ __all__ = [
     "CoverUpMessage",
     "CoverUpMessage2",
     "DaliDeviceSettingMsg",
+    "DaliModuleStatusMessage",
     "DimValueStatus",
     "DimmerChannelStatusMessage",
+    "DimmerModuleStatusMessage",
     "DimmerStatusMessage",
     "FastBlinkingLedMessage",
     "ForcedOff",

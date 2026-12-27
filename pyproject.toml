@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 
 [project]
 name = "velbus-aio"
-license = {text = "MIT"}
-version = "2026.12.2"
+license = "Apache-2.0"
+version = "2026.12.3"
 description = "Asyncio Python library to control the Velbus home automation system."
 readme = "README.md"
 authors = [
@@ -14,11 +14,11 @@ keywords = ["home", "velbus", "automation"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Natural Language :: English",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Home Automation",
     "Topic :: Software Development :: Libraries",
     "Topic :: Software Development :: Libraries :: Python Modules",
@@ -63,12 +63,13 @@ exclude_dirs = ["tests"]
 skips = ["B301", "B403", "B323", "B104", "B110"]
 
 [tool.bumpver]
-current_version = "2026.12.2"
+current_version = "2026.12.3"
 version_pattern = "YYYY.MM.INC0"
 commit_message = "bump version {old_version} -> {new_version}"
 commit = true
 tag = true
 push = true
+pre_commit_hook = "scripts/bumpver_lock.sh"
 
 [tool.bumpver.file_patterns]
 "pyproject.toml" = [

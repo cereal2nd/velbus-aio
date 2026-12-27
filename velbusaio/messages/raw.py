@@ -41,15 +41,15 @@ class MeteoRawMessage(DeclarativeMessage):
     _generates_data_to_binary = False
 
     rain = ComputedField(
-        parser=lambda data: (((data[0] << 8) | data[1]) / 32) * 0.1,
+        parser=lambda data: ((data[0] << 8) | data[1]) / 10,
         default=0.0,
     )
     light = ComputedField(
-        parser=lambda data: ((data[2] << 8) | data[3]) / 32,
+        parser=lambda data: (data[2] << 8) | data[3],
         default=0.0,
     )
     wind = ComputedField(
-        parser=lambda data: (((data[4] << 8) | data[5]) / 32) * 0.1,
+        parser=lambda data: ((data[4] << 8) | data[5]) / 10,
         default=0.0,
     )
 

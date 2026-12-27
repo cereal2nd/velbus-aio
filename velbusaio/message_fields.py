@@ -433,7 +433,11 @@ class BlindStatusField(Field):
 
 
 class TemperatureField(Field):
-    """Temperature field with special Velbus encoding."""
+    """Two-byte temperature with 0.0625°C resolution (two's complement).
+
+    The value is in the upper 11 bits. The protocol does not define the lower
+    5 bits, and some modules send ones there for negative values, so drop them.
+    """
 
     def __init__(self, byte_index: int, default: float = 0.0, **kwargs: Any) -> None:
         """Initialize temperature field."""
@@ -442,18 +446,14 @@ class TemperatureField(Field):
     def parse(self, data: bytes) -> float:
         """Parse temperature from two bytes."""
         assert self.byte_index is not None
-        raw = (data[self.byte_index] << 8) | data[self.byte_index + 1]
-        if raw >> 15:
-            return -127 + (raw / 32 * 0.0625)
-        return (raw / 32) * 0.0625
+        raw = int.from_bytes(
+            data[self.byte_index : self.byte_index + 2], "big", signed=True
+        )
+        return (raw >> 5) * 0.0625
 
     def serialize(self, value: float) -> bytes:
         """Serialize temperature to two bytes."""
-        if value < 0:
-            raw = int((value + 127) / 0.0625 * 32) | 0x8000
-        else:
-            raw = int(value / 0.0625 * 32)
-        return bytes([raw >> 8, raw & 0xFF])
+        return (round(value / 0.0625) << 5).to_bytes(2, "big", signed=True)
 
 
 class HalfDegreeField(Field):
