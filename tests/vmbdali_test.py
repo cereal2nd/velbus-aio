@@ -730,7 +730,7 @@ async def test_vmbdali_dimmer_uses_logarithmic_curve(dali_type: int) -> None:
     await ch1.set_dimmer_state(100)
     assert [msg.dimmer_state for msg in writer.sent] == [85, 203, 229, 243, 254]
 
-    
+
 @pytest.mark.asyncio
 async def test_vmbdali_device_present_creates_dimmer():
     """Device type 127 (device present) turns a placeholder into a Dimmer."""
