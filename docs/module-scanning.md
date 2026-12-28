@@ -106,7 +106,7 @@ while self._scan_delay_msec > 50 and not await module.is_loaded():
 await module.wait_for_status_messages()  # up to 2s for _got_status
 ```
 
-`Module.load` (`velbusaio/module.py`):
+`Module.load` (`velbusaio/module_scan.py`):
 
 ```mermaid
 flowchart TD
@@ -115,7 +115,7 @@ flowchart TD
     S2 --> S3["_load_properties()<br/>instantiate property classes from JSON"]
     S3 --> S4{"name in cache?"}
     S4 -- yes --> S6
-    S4 -- no --> S5["__load_memory()<br/>ReadDataFromMemory / block"]
+    S4 -- no --> S5["_load_memory_eeprom()<br/>ReadDataFromMemory / block"]
     S5 --> S6{"sub-addresses<br/>in cache?"}
     S6 -- no --> S7["ModuleTypeRequest again<br/>subtype replies via handler"]
     S6 -- yes --> S8
@@ -131,7 +131,7 @@ flowchart TD
   `getattr(channels_module, Type)` to instantiate e.g. `Relay`, `Button`.
   Non-editable channels start with `_is_loaded = True`.
 - **Properties** — `_load_properties` does the same for JSON `Properties`.
-- **Name / memory** — `__load_memory` uses `ReadDataFromMemoryMessage` /
+- **Name / memory** — `_load_memory_eeprom` uses `ReadDataFromMemoryMessage` /
   `ReadDataBlockFromMemoryMessage`; replies feed `_process_memory_*` which fill
   the name buffer and channel match data.
 - **Channel names** — `_request_channel_name` sends `ChannelNameRequestMessage`;
@@ -147,7 +147,7 @@ message arrives during the scan, `_scan_delay_msec` is bumped
 
 ## When is a module "loaded"?
 
-`Module.is_loaded` (`velbusaio/module.py`):
+`Module.is_loaded` (`velbusaio/module_scan.py`):
 
 1. if `self.loaded` is already set → `True`;
 2. if `_is_loading` → `False`;
@@ -162,7 +162,7 @@ event and `wait_for_status_messages`.
 
 ## Alternate path: VLP (no bus scan)
 
-`Velbus.start` with a `vlp_file` (`velbusaio/controller.py`):
+`Velbus.start` with a `vlp_file` (`velbusaio/bus/raw/backend.py`):
 
 1. `VlpFile.read()` / `get()` parses the offline config.
 2. `add_module` (+ optional `add_submodules`).
@@ -171,10 +171,10 @@ event and `wait_for_status_messages`.
 
 ## Key references
 
-| Topic           | Location                                                                                                                            |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Scan            | `velbusaio/handler.py` — `scan`, `__handle_module_type_response_async`, `_handle_module_type`, `_handle_module_subtype`             |
-| Instantiate     | `velbusaio/controller.py` — `add_module`, `add_submodules`; `velbusaio/module.py` — `factory`, `initialize`                         |
-| Load            | `velbusaio/module.py` — `load`, `_load_default_channels`, `_load_properties`, `__load_memory`, `_request_channel_name`, `is_loaded` |
-| Probe / replies | `velbusaio/messages/module_type_request.py`, `module_type.py`, `module_subtype.py`                                                  |
-| Timeouts        | `velbusaio/const.py` — `SCAN_MODULETYPE_TIMEOUT`, `SCAN_MODULEINFO_TIMEOUT_INITIAL`, `SCAN_MODULEINFO_TIMEOUT_INTERVAL`             |
+| Topic           | Location                                                                                                                                       |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scan            | `velbusaio/handler.py` — `scan`, `__handle_module_type_response_async`, `_handle_module_type`, `_handle_module_subtype`                        |
+| Instantiate     | `velbusaio/controller.py` — `add_module`, `add_submodules`; `velbusaio/module.py` — `factory`, `initialize`                                    |
+| Load            | `velbusaio/module_scan.py` — `load`, `_load_default_channels`, `_load_properties`, `_load_memory_eeprom`, `_request_channel_name`, `is_loaded` |
+| Probe / replies | `velbusaio/messages/module_type_request.py`, `module_type.py`, `module_subtype.py`                                                             |
+| Timeouts        | `velbusaio/const.py` — `SCAN_MODULETYPE_TIMEOUT`, `SCAN_MODULEINFO_TIMEOUT_INITIAL`, `SCAN_MODULEINFO_TIMEOUT_INTERVAL`                        |

@@ -11,6 +11,7 @@ talks to a Velbus home-automation bus.
 | [message-registry.md](./message-registry.md)   | How command bytes map to message classes, and how messages parse/serialize.                         |
 | [manager.md](./manager.md)                     | Signum Manager backend: REST/WebSocket, snapshot, live updates, and command translation.            |
 | [bus.md](./bus.md)                             | Bus package overview: manager vs raw backends and `VelbusBusBackend` protocol.                      |
+| [adr/](./adr/README.md)                        | Architecture decision records: why the library is built this way.                                   |
 
 ## Big picture
 
@@ -40,4 +41,4 @@ The diagrams in this folder are written in [Mermaid](https://mermaid.js.org/) so
 they render directly on GitHub and in most Markdown viewers.
 
 For **Signum Manager** (`manager://` DSN) the Velbus bus in the diagram above is
-replaced by Signum’s HTTP API and WebSocket feed; see [signum.md](./signum.md).
+replaced by Signum’s HTTP API and WebSocket feed; see [manager.md](./manager.md).

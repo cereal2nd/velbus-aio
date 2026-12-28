@@ -335,7 +335,7 @@ no EEPROM configuration UI path, emulated dimmer restore level, plain HTTP on 42
 | `FakeManager`       | `tests/bus/manager/fake_manager.py` | In-process aiohttp server mimicking v2 routes + WS broadcast                     |
 | `installation.json` | `tests/bus/manager/`                | Static gateway/module/channel fixture                                            |
 | Unit tests          | `tests/bus/manager/test_*.py`       | Client, backend, commands, mapping, parity                                       |
-| `signum_parity.py`  | `scripts/manager_parity.py`         | Compare entity unique-id keys between `tls://` and `manager://` on live hardware |
+| `manager_parity.py` | `scripts/manager_parity.py`         | Compare entity unique-id keys between `tls://` and `manager://` on live hardware |
 
 Run Signum tests from the package root, for example:
 
