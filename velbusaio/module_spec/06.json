@@ -154,5 +154,6 @@
     }
   },
   "Type": "VMB4LEDPWM-20",
+  "logarithmic": true,
   "sliderScale": 254
 }

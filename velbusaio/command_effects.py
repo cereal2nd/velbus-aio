@@ -41,11 +41,18 @@ class SetRelay:
 
 @dataclass(frozen=True)
 class SetBrightness:
-    """Set dimmer level on a channel."""
+    """Set dimmer level on a channel.
+
+    When ``is_percent`` is ``True``, ``level`` is already a ``0..100``
+    percentage (used when :class:`~velbusaio.channels.dimmer.Dimmer` sends
+    directly to Signum Manager). Otherwise ``level`` is a raw bus dim value
+    translated from a Velbus ``SetDimmerMessage``.
+    """
 
     channel: int
     level: int
     transition_time: int | None = None
+    is_percent: bool = False
 
 
 @dataclass(frozen=True)

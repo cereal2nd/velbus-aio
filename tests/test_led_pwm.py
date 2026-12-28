@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from velbusaio.channels import Dimmer
 from velbusaio.channels.led_pwm import LedPwmRgb, LedPwmRgbw
 from velbusaio.led_pwm import (
     RGB_SLOT,
@@ -15,6 +16,7 @@ from velbusaio.led_pwm import (
     merge_dim_value_rgb_update,
 )
 from velbusaio.messages.dim_value_status import DimValueStatus
+from velbusaio.module import Module
 
 _LED_PWM_SPEC = {
     "LedPwm": {
@@ -182,3 +184,85 @@ class TestDimValueStatusParsing:
         valid_msg.dim_values = [120]
         await handle_dim_value_status(mod, valid_msg)
         mod.update_channel.assert_awaited_once_with(4, {"state": 120})
+
+
+@pytest.mark.asyncio
+async def test_vmb4ledpwm_dimmer_channels_use_logarithmic_curve(tmp_path) -> None:
+    """VMB4LEDPWM-20 physical Dimmer channels use logarithmic 0..254 scaling on raw bus."""
+    writer = AsyncMock()
+    controller = MagicMock()
+    controller.manager_backend = None
+    module = Module.factory(
+        module_address=0x11,
+        module_type=0x06,
+        cache_dir=str(tmp_path),
+    )
+    await module.initialize(writer, controller)
+    await module._load_default_channels()
+
+    for ch_num in range(1, 5):
+        dimmer = module.get_channels()[ch_num]
+        assert isinstance(dimmer, Dimmer)
+        assert dimmer.slider_scale == 254
+        assert dimmer.logarithmic is True
+
+    ch1 = module.get_channels()[1]
+    assert isinstance(ch1, Dimmer)
+    await ch1.update({"state": 203})
+    assert ch1.get_dimmer_state() == 25
+
+    await ch1.set_dimmer_state(50)
+    sent_msg = writer.await_args_list[-1].args[0]
+    assert sent_msg.dimmer_state == 229
+
+
+@pytest.mark.asyncio
+async def test_vmb4ledpwm_dimmer_channels_under_signum_manager(tmp_path) -> None:
+    """VMB4LEDPWM-20 Dimmer channels bypass logarithmic scaling when using Signum Manager."""
+    writer = AsyncMock()
+    backend = MagicMock()
+    backend.apply_command_effect = AsyncMock()
+    controller = MagicMock()
+    controller.manager_backend = backend
+    module = Module.factory(
+        module_address=0x11,
+        module_type=0x06,
+        cache_dir=str(tmp_path),
+    )
+    await module.initialize(writer, controller)
+    await module._load_default_channels()
+
+    ch1 = module.get_channels()[1]
+    assert isinstance(ch1, Dimmer)
+    assert ch1.logarithmic is True
+
+    await ch1.update({"state": 50})
+    assert ch1.get_dimmer_state() == 50
+
+    await ch1.set_dimmer_state(75)
+    writer.assert_not_called()
+    effect = backend.apply_command_effect.await_args.args[1]
+    assert effect.channel == 1
+    assert effect.level == 75
+    assert effect.is_percent is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("module_type", [0x24, 0x4B])
+async def test_dc_20_dimmer_channels_remain_linear(tmp_path, module_type: int) -> None:
+    """VMB2DC-20 (0x24) and VMB8DC-20 (0x4B) stay linear 0..254."""
+    writer = AsyncMock()
+    controller = MagicMock()
+    controller.manager_backend = None
+    module = Module.factory(
+        module_address=0x12,
+        module_type=module_type,
+        cache_dir=str(tmp_path),
+    )
+    await module.initialize(writer, controller)
+    await module._load_default_channels()
+
+    ch1 = module.get_channels()[1]
+    assert isinstance(ch1, Dimmer)
+    assert ch1.slider_scale == 254
+    assert ch1.logarithmic is False
