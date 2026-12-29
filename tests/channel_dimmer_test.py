@@ -132,6 +132,52 @@ class TestDimmer:
             assert mock_msg.dimmer_transitiontime == 0x00FF
             mock_writer.assert_called_once()
 
+    @pytest.mark.asyncio
+    async def test_set_dimmer_state_slider_scale_254_rounds(
+        self, mock_module, mock_writer
+    ):
+        """Test 20% on a 0-254 dimmer is sent as raw 51 (50.8), not 50."""
+        with patch("velbusaio.channels.commandRegistry") as mock_registry:
+            mock_msg_class = Mock()
+            mock_registry.get_command.return_value = mock_msg_class
+            mock_msg = Mock()
+            mock_msg_class.return_value = mock_msg
+
+            dimmer = Dimmer(
+                mock_module, 1, "Dimmer", False, True, mock_writer, 0x01, slider_scale=254
+            )
+            await dimmer.set_dimmer_state(20)
+
+            assert mock_msg.dimmer_state == 51
+
+    @pytest.mark.asyncio
+    async def test_get_dimmer_state_slider_scale_254_rounds(
+        self, mock_module, mock_writer
+    ):
+        """Test raw 50 on a 0-254 dimmer reads as 20% (19.69), not 19%."""
+        dimmer = Dimmer(
+            mock_module, 1, "Dimmer", False, True, mock_writer, 0x01, slider_scale=254
+        )
+        await dimmer.update({"state": 50})
+        assert dimmer.get_dimmer_state() == 20
+
+    @pytest.mark.parametrize("slider_scale", [100, 254])
+    def test_percent_raw_round_trip(self, mock_module, mock_writer, slider_scale):
+        """Test every percentage reads back unchanged after the device echoes it."""
+        dimmer = Dimmer(
+            mock_module,
+            1,
+            "Dimmer",
+            False,
+            True,
+            mock_writer,
+            0x01,
+            slider_scale=slider_scale,
+        )
+        for percent in range(101):
+            raw = dimmer.percent_to_raw(percent)
+            assert dimmer.raw_to_percent(raw) == percent
+
     @pytest.mark.parametrize(
         ("raw", "expected_pct"),
         [
