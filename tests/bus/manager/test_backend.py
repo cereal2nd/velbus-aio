@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import tempfile
-from pathlib import Path
-
-import pytest
 
 from fake_manager import FakeManager
+import pytest
+
 from velbusaio.controller import Velbus
 from velbusaio.exceptions import VelbusNotSupported
 

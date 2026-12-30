@@ -115,7 +115,9 @@ class TestDimmer:
             mock_writer.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_restore_dimmer_state_slider_scale_254(self, mock_module, mock_writer):
+    async def test_restore_dimmer_state_slider_scale_254(
+        self, mock_module, mock_writer
+    ):
         """Test restoring on -20 dimmers uses unchanged fade trailing bytes."""
         with patch("velbusaio.channels.commandRegistry") as mock_registry:
             mock_msg_class = Mock()
@@ -125,7 +127,14 @@ class TestDimmer:
             mock_module.get_type.return_value = 0x06
 
             dimmer = Dimmer(
-                mock_module, 1, "Dimmer", False, True, mock_writer, 0xCE, slider_scale=254
+                mock_module,
+                1,
+                "Dimmer",
+                False,
+                True,
+                mock_writer,
+                0xCE,
+                slider_scale=254,
             )
             await dimmer.restore_dimmer_state(transitiontime=0)
 
@@ -144,7 +153,14 @@ class TestDimmer:
             mock_msg_class.return_value = mock_msg
 
             dimmer = Dimmer(
-                mock_module, 1, "Dimmer", False, True, mock_writer, 0x01, slider_scale=254
+                mock_module,
+                1,
+                "Dimmer",
+                False,
+                True,
+                mock_writer,
+                0x01,
+                slider_scale=254,
             )
             await dimmer.set_dimmer_state(20)
 

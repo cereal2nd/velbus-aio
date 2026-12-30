@@ -226,6 +226,36 @@ ignore = [
   "PLE0605",
 ]
 
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+  "ASYNC110",
+  "ASYNC240",
+  "B017",
+  "D",
+  "INP001",
+  "PLC0415",
+  "PLW2901",
+  "PT006",
+  "PTH118",
+  "PTH119",
+  "PTH207",
+  "RSE102",
+  "RUF006",
+  "SIM118",
+  "SLF001",
+]
+"scripts/**" = [
+  "BLE001",
+  "D",
+  "PERF401",
+  "T201",
+]
+"examples/**" = [
+  "D",
+  "INP001",
+  "T201",
+]
+
 [tool.ruff.lint.flake8-pytest-style]
 fixture-parentheses = false
 mark-parentheses = false

@@ -75,7 +75,7 @@ def _make_dali_dimmer(
         module.get_address(),
         slider_scale=254,
     )
-    dimmer._state = state  # noqa: SLF001
+    dimmer._state = state
     return dimmer
 
 
@@ -232,7 +232,7 @@ async def test_dali_module_status_preserves_channel1_on_state(module_type):
     writer = MockWriter()
     module = VmbDali(0x10, module_type)
     await module.initialize(writer, MockController())
-    module._channels = {1: _make_dali_dimmer(module, writer, 1, state=200)}  # noqa: SLF001
+    module._channels = {1: _make_dali_dimmer(module, writer, 1, state=200)}
 
     part1 = _make_status_message(
         0x10, bytes([0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00])
@@ -242,10 +242,10 @@ async def test_dali_module_status_preserves_channel1_on_state(module_type):
     )
 
     await module.on_message(part1)
-    assert module._channels[1]._state == 200  # noqa: SLF001
+    assert module._channels[1]._state == 200
 
     await module.on_message(part2)
-    assert module._channels[1]._state == 200  # noqa: SLF001
+    assert module._channels[1]._state == 200
 
 
 @pytest.mark.asyncio
@@ -255,14 +255,14 @@ async def test_dali_module_status_part2_does_not_corrupt_channel1_when_off(modul
     writer = MockWriter()
     module = VmbDali(0x10, module_type)
     await module.initialize(writer, MockController())
-    module._channels = {1: _make_dali_dimmer(module, writer, 1, state=0)}  # noqa: SLF001
+    module._channels = {1: _make_dali_dimmer(module, writer, 1, state=0)}
 
     part2 = _make_status_message(
         0x10, bytes([0x02, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00])
     )
     await module.on_message(part2)
 
-    assert module._channels[1]._state == 0  # noqa: SLF001
+    assert module._channels[1]._state == 0
 
 
 @pytest.mark.asyncio
@@ -274,7 +274,7 @@ async def test_dali_module_status_turns_off_cleared_channels_and_preserves_on_le
     writer = MockWriter()
     module = VmbDali(0x10, module_type)
     await module.initialize(writer, MockController())
-    module._channels = {  # noqa: SLF001
+    module._channels = {
         1: _make_dali_dimmer(module, writer, 1, state=120),
         2: _make_dali_dimmer(module, writer, 2, state=150),
         17: _make_dali_dimmer(module, writer, 17, state=180),
@@ -294,11 +294,11 @@ async def test_dali_module_status_turns_off_cleared_channels_and_preserves_on_le
         await module.on_message(part1)
         await module.on_message(part2)
 
-    assert module._channels[1]._state == 120  # noqa: SLF001
-    assert module._channels[2]._state == 0  # noqa: SLF001
-    assert module._channels[17]._state == 0  # noqa: SLF001
-    assert module._channels[25]._state == 229  # noqa: SLF001
-    assert set(module._channels.keys()) == {1, 2, 17, 25}  # noqa: SLF001
+    assert module._channels[1]._state == 120
+    assert module._channels[2]._state == 0
+    assert module._channels[17]._state == 0
+    assert module._channels[25]._state == 229
+    assert set(module._channels.keys()) == {1, 2, 17, 25}
     assert caplog.records == []
 
 
@@ -309,9 +309,7 @@ async def test_dali_module_status_updates_selected_program_on_part1_only(module_
     writer = MockWriter()
     module = VmbDali(0x10, module_type)
     await module.initialize(writer, MockController())
-    module._properties["selected_program"] = SelectedProgram(  # noqa: SLF001
-        module, "program", writer
-    )
+    module._properties["selected_program"] = SelectedProgram(module, "program", writer)
 
     part1 = _make_status_message(
         0x10, bytes([0x01, 0x00, 0x00, 0x03, 0x00, 0xD5, 0x13])
@@ -321,16 +319,10 @@ async def test_dali_module_status_updates_selected_program_on_part1_only(module_
     )
 
     await module.on_message(part1)
-    assert (
-        module._properties["selected_program"].get_selected_program()  # noqa: SLF001
-        == "summer"
-    )
+    assert module._properties["selected_program"].get_selected_program() == "summer"
 
     await module.on_message(part2)
-    assert (
-        module._properties["selected_program"].get_selected_program()  # noqa: SLF001
-        == "summer"
-    )
+    assert module._properties["selected_program"].get_selected_program() == "summer"
 
 
 @pytest.mark.asyncio
@@ -715,8 +707,19 @@ async def test_vmbdali_dimmer_uses_logarithmic_curve(dali_type: int) -> None:
     assert ch1.logarithmic is True
 
     # Incoming DimValueStatus raw values match VMBDALI protocol table percentages.
-    for raw, expected_pct in ((0, 0), (1, 1), (85, 1), (97, 1), (203, 25), (229, 51), (243, 74), (254, 100)):
-        await module.on_message(_dim_value_status_msg(1, [raw], address=module.get_address()))
+    for raw, expected_pct in (
+        (0, 0),
+        (1, 1),
+        (85, 1),
+        (97, 1),
+        (203, 25),
+        (229, 51),
+        (243, 74),
+        (254, 100),
+    ):
+        await module.on_message(
+            _dim_value_status_msg(1, [raw], address=module.get_address())
+        )
         assert ch1.get_dimmer_state() == expected_pct
 
     # Outgoing set_dimmer_state encodes percentage back to DALI arc power level.

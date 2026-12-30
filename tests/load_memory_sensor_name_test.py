@@ -5,7 +5,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from velbusaio.messages.read_data_block_from_memory import ReadDataBlockFromMemoryMessage
+from velbusaio.messages.read_data_block_from_memory import (
+    ReadDataBlockFromMemoryMessage,
+)
 from velbusaio.module import Module
 
 VMBMETEO = 0x31

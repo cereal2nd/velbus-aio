@@ -1,9 +1,6 @@
 """Golden tests for SetEdgeColorMessage encoding (Signum parity)."""
 
-from velbusaio.messages.edge_set_color import (
-    SetCustomColorMessage,
-    SetEdgeColorMessage,
-)
+from velbusaio.messages.edge_set_color import SetCustomColorMessage, SetEdgeColorMessage
 
 
 class TestSetEdgeColorMessageEncoding:

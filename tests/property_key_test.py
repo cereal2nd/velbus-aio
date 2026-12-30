@@ -9,8 +9,12 @@ def test_property_key_uses_module_spec_key() -> None:
     """Multiple properties of the same type must not share a unique_id suffix."""
     module = MagicMock()
     writer = MagicMock()
-    first = PSUCurrent(module, "Power Supply 1 Current", writer, property_key="psu_current_1")
-    second = PSUCurrent(module, "Power Supply 2 Current", writer, property_key="psu_current_2")
+    first = PSUCurrent(
+        module, "Power Supply 1 Current", writer, property_key="psu_current_1"
+    )
+    second = PSUCurrent(
+        module, "Power Supply 2 Current", writer, property_key="psu_current_2"
+    )
     assert first.get_property_key() == "psu_current_1"
     assert second.get_property_key() == "psu_current_2"
 

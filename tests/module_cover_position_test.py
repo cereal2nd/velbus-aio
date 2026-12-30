@@ -19,9 +19,7 @@ async def test_cover_position_updates_blind_position() -> None:
     module = Module(module_address, VMB2BLE_10, cache_dir=get_cache_dir())
     await module.initialize(velbus.send, velbus)
 
-    blind = Blind(
-        module, 1, "Blind 1", False, True, velbus.send, module_address
-    )
+    blind = Blind(module, 1, "Blind 1", False, True, velbus.send, module_address)
     module._channels[1] = blind
 
     msg = CoverPosMessage(module_address)

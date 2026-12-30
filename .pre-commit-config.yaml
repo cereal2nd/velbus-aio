@@ -3,11 +3,11 @@ repos:
     rev: v0.15.22
     hooks:
       - id: ruff-check
-        files: ^velbusaio/.+\.py?$
+        files: ^(velbusaio|tests|scripts)/.+\.py$
         args:
           - --fix
       - id: ruff-format
-        files: ^velbusaio/.+\.py?$
+        files: ^(velbusaio|tests|scripts)/.+\.py$
   - repo: https://github.com/asottile/pyupgrade
     rev: v3.21.2
     hooks:
