@@ -16,7 +16,7 @@ flowchart TD
     C -- no --> B
     C -- yes --> D["raw_message.create()<br/>frame bytes into RawMessage"]
     D -- ParseError --> E[Drop / advance buffer]
-    D -- ok --> F["ensure_future(_process_message)"]
+    D -- ok --> F["create_task(_process_message)"]
     F --> G["Velbus._on_message_received"]
     G --> H["PacketHandler.handle"]
     H --> I{command byte?}
@@ -51,7 +51,7 @@ the same framing logic:
 For every successfully framed packet it schedules an independent task:
 
 ```python
-asyncio.ensure_future(self._process_message(msg))
+asyncio.create_task(self._process_message(msg))
 ```
 
 `_process_message` simply awaits the callback wired up by the controller:
