@@ -18,23 +18,6 @@ def checksum(data: bytes | bytearray) -> int:
     return __checksum % 256
 
 
-class VelbusException(Exception):
-    """Velbus Exception."""
-
-    def __init__(self, value: str) -> None:
-        """Initialize Velbus Exception with a value."""
-        Exception.__init__(self)
-        self.value = value
-
-    def __str__(self) -> str:
-        """Return string representation of the exception."""
-        return repr(self.value)
-
-
-class MessageParseException(Exception):
-    """Message Parse Exception."""
-
-
 class BitSet:
     """BitSet helper class."""
 
