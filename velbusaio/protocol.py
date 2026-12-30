@@ -46,6 +46,8 @@ class VelbusProtocol(asyncio.BufferedProtocol):
         self._can_write: asyncio.Event = asyncio.Event()
         self._closing = False
 
+        self._message_tasks: set[asyncio.Task[object]] = set()
+
     @property
     def is_connected(self) -> bool:
         """Return whether transport is active and connected."""
@@ -141,7 +143,7 @@ class VelbusProtocol(asyncio.BufferedProtocol):
             msg, remaining_data = create_message_info(head)
 
             if msg is not None:
-                asyncio.ensure_future(self._process_message(msg))  # noqa: RUF006
+                self._schedule_process_message(msg)
                 _recheck = True
             else:
                 _recheck = False
@@ -159,9 +161,14 @@ class VelbusProtocol(asyncio.BufferedProtocol):
         """
         self.data_received(bytes(self._buffer_view[:nbytes]))
 
+    def _schedule_process_message(self, msg: RawMessage) -> None:
+        task = asyncio.create_task(self._process_message(msg))
+        self._message_tasks.add(task)
+        task.add_done_callback(self._message_tasks.discard)
+
     async def _process_message(self, msg: RawMessage) -> None:
         # self._log.debug(f"RX: {msg}")
-        # This coroutine is scheduled as a detached task (asyncio.ensure_future),
+        # This coroutine is scheduled as a background task (asyncio.create_task),
         # so any exception it raises would otherwise surface as an unretrieved
         # "Task exception was never retrieved" error and kill the task silently.
         # A single malformed/short packet from a module must never take down the
