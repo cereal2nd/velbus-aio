@@ -6,12 +6,7 @@ class VelbusException(Exception):
 
     def __init__(self, value: str) -> None:
         """Initialize the exception."""
-        Exception.__init__(self)
-        self.value = value
-
-    def __str__(self) -> str:
-        """Return the exception as a string."""
-        return repr(self.value)
+        super().__init__(value)
 
 
 class VelbusConnectionFailed(VelbusException):
@@ -27,7 +22,7 @@ class VelbusAuthenticationFailed(VelbusConnectionFailed):
 
     def __init__(self) -> None:
         """Initialize the exception."""
-        VelbusException.__init__(self, "Authentication failed")
+        super(VelbusConnectionFailed, self).__init__("Authentication failed")
 
 
 class VelbusNotSupported(VelbusException):
