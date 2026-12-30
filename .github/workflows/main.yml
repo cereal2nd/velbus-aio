@@ -24,6 +24,8 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install package and development dependencies
         run: uv sync --locked --extra dev
+      - name: Fail on DeprecationWarning in library and examples
+        run: uv run --no-sync python -W error::DeprecationWarning -m compileall -q velbusaio examples
       - name: Typecheck velbusaio (strict)
         run: uv run --no-sync mypy velbusaio
       - name: Run pre-commit
