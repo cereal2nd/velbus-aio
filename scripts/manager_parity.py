@@ -22,7 +22,9 @@ def _entity_keys(velbus: Velbus) -> set[str]:
     return keys
 
 
-async def _run(host: str, velbus_port: int, manager_port: int, token: str | None) -> int:
+async def _run(
+    host: str, velbus_port: int, manager_port: int, token: str | None
+) -> int:
     cache = tempfile.mkdtemp()
     tls_dsn = f"tls://{host}:{velbus_port}"
     signum_dsn = f"manager://{host}:{manager_port}"
@@ -80,9 +82,7 @@ def main() -> None:
         help="Optional Bearer access token for REST",
     )
     args = parser.parse_args()
-    rc = asyncio.run(
-        _run(args.host, args.velbus_port, args.manager_port, args.token)
-    )
+    rc = asyncio.run(_run(args.host, args.velbus_port, args.manager_port, args.token))
     sys.exit(rc)
 
 

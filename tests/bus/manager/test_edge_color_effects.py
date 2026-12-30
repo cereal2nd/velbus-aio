@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import tempfile
 
+from fake_manager import FakeManager
 import pytest
 
-from fake_manager import FakeManager
 from velbusaio.bus.manager.edge_color_payload import ambient_payload, feedback_payload
 from velbusaio.bus.manager.effects import ManagerSendContext, apply_command_effect
 from velbusaio.command_effects import SetEdgeColorProperty, SetLed

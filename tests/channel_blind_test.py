@@ -94,18 +94,14 @@ class TestBlind:
         self, mock_module, mock_writer
     ):
         """NG blind modules expose position support before status arrives."""
-        commandRegistry.register_module_commands(
-            VMB2BLE_10, {"1C": "CoverPosMessage"}
-        )
+        commandRegistry.register_module_commands(VMB2BLE_10, {"1C": "CoverPosMessage"})
         mock_module.get_type.return_value = VMB2BLE_10
         blind = Blind(mock_module, 1, "Blind", False, True, mock_writer, 0x01)
         assert blind.support_position()
 
     def test_support_position_vmb1bl(self, mock_module, mock_writer):
         """Legacy blind modules without 0x1C do not support position."""
-        commandRegistry.register_module_commands(
-            VMB1BL, {"EC": "BlindStatusMessage"}
-        )
+        commandRegistry.register_module_commands(VMB1BL, {"EC": "BlindStatusMessage"})
         mock_module.get_type.return_value = VMB1BL
         blind = Blind(mock_module, 1, "Blind", False, True, mock_writer, 0x01)
         assert not blind.support_position()

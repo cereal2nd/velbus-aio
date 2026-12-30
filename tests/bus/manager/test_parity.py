@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
-
-import pytest
+import tempfile
 
 from fake_manager import FakeManager
+import pytest
+
 from velbusaio.controller import Velbus
 
 

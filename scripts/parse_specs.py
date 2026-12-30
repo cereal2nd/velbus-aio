@@ -36,10 +36,10 @@ if str(_REPO_ROOT) not in sys.path:
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
+from validate_command_specs import validate_all  # noqa: E402
+
 from velbusaio.command_registry import MESSAGE_CATALOG, MODULE_DIRECTORY  # noqa: E402
 import velbusaio.messages  # noqa: F401,E402 - populate MESSAGE_CATALOG
-
-from validate_command_specs import validate_all  # noqa: E402
 
 # How many directory levels to walk up from this script to try to find the repo root
 _MAX_UP_LEVELS = 6
@@ -56,9 +56,7 @@ _KNOWN_MEMORY_KEYS = frozenset(
     }
 )
 
-_ACTION_TABLE_REQUIRED = frozenset(
-    {"actions", "channels", "slot_count", "slot_size"}
-)
+_ACTION_TABLE_REQUIRED = frozenset({"actions", "channels", "slot_count", "slot_size"})
 
 
 def h2(n: int) -> str:
@@ -119,7 +117,7 @@ def check_json_sorted(path: Path) -> list[str]:
         return [f"{path}: failed to load JSON: {exc}"]
     issues = _unsorted_keys(spec)
     if issues:
-        return [f"{path}: keys not sorted:"] + issues
+        return [f"{path}: keys not sorted:", *issues]
     return []
 
 
@@ -145,7 +143,7 @@ def _parse_hex_address(value: Any) -> int | None:
     if not isinstance(value, str) or not value:
         return None
     try:
-        return int(value, 16) if value.lower().startswith("0x") else int(value, 16)
+        return int(value, 16)
     except ValueError:
         return None
 
@@ -160,9 +158,7 @@ def _validate_action_table(path: Path, action_table: Any) -> list[str]:
 
     missing = _ACTION_TABLE_REQUIRED - action_table.keys()
     if missing:
-        errors.append(
-            f"{prefix} missing required keys: {', '.join(sorted(missing))}"
-        )
+        errors.append(f"{prefix} missing required keys: {', '.join(sorted(missing))}")
 
     catalog_id = action_table.get("actions")
     if catalog_id is not None:
@@ -219,9 +215,10 @@ def _validate_action_table(path: Path, action_table: Any) -> list[str]:
                 errors.append(
                     f"{prefix}.channels.{chan_key}.bank must be a hex address string"
                 )
-        if "noc_address" in chan_spec and _parse_hex_address(
-            chan_spec["noc_address"]
-        ) is None:
+        if (
+            "noc_address" in chan_spec
+            and _parse_hex_address(chan_spec["noc_address"]) is None
+        ):
             errors.append(
                 f"{prefix}.channels.{chan_key}.noc_address must be a hex address string"
             )
@@ -272,7 +269,13 @@ def _validate_led_pwm(path: Path, spec: dict[str, Any]) -> list[str]:
         return errors
     if not isinstance(led_pwm, dict):
         return [f"{path}: LedPwm must be an object"]
-    for key in ("DeviceTypeAddress", "DeviceTypes", "Modes", "LogicalSlots", "MinBuild"):
+    for key in (
+        "DeviceTypeAddress",
+        "DeviceTypes",
+        "Modes",
+        "LogicalSlots",
+        "MinBuild",
+    ):
         if key not in led_pwm:
             errors.append(f"{path}: LedPwm missing required key {key!r}")
     for chan_key, addr in (led_pwm.get("DeviceTypeAddress") or {}).items():
@@ -285,7 +288,9 @@ def _validate_led_pwm(path: Path, spec: dict[str, Any]) -> list[str]:
             "LedPwmRgb",
             "LedPwmRgbw",
         ):
-            errors.append(f"{path}: LedPwm.LogicalSlots invalid Type {slot.get('Type')!r}")
+            errors.append(
+                f"{path}: LedPwm.LogicalSlots invalid Type {slot.get('Type')!r}"
+            )
     for mode_name, mode in (led_pwm.get("Modes") or {}).items():
         if not isinstance(mode, dict):
             continue

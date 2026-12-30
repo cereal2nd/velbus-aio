@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import tempfile
 
+from fake_manager import FakeManager
 import pytest
 
-from fake_manager import FakeManager
 from velbusaio.controller import Velbus
 from velbusaio.messages.switch_relay_on import SwitchRelayOnMessage
 

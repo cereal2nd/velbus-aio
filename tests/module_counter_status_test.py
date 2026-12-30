@@ -6,8 +6,7 @@ from velbusaio.channels import ButtonCounter
 from velbusaio.const import ENERGY_KILO_WATT_HOUR, NO_RTR, PRIORITY_LOW
 from velbusaio.controller import Velbus
 from velbusaio.helpers import get_cache_dir
-from velbusaio.messages.counter_status import CounterStatusMessage
-from velbusaio.messages.counter_status import KwhStatusMessage
+from velbusaio.messages.counter_status import CounterStatusMessage, KwhStatusMessage
 from velbusaio.module import Module
 
 VMB7IN = 0x22
@@ -20,9 +19,7 @@ async def test_counter_status_sets_instantaneous_power() -> None:
     module = Module(module_address, VMB7IN, cache_dir=get_cache_dir())
     await module.initialize(velbus.send, velbus)
 
-    counter = ButtonCounter(
-        module, 2, "kWh", False, True, velbus.send, module_address
-    )
+    counter = ButtonCounter(module, 2, "kWh", False, True, velbus.send, module_address)
     counter.set_unit(ENERGY_KILO_WATT_HOUR)
     module._channels[2] = counter
 
@@ -43,9 +40,7 @@ async def test_kwh_status_message_uses_same_handler() -> None:
     module = Module(module_address, VMB7IN, cache_dir=get_cache_dir())
     await module.initialize(velbus.send, velbus)
 
-    counter = ButtonCounter(
-        module, 1, "kWh", False, True, velbus.send, module_address
-    )
+    counter = ButtonCounter(module, 1, "kWh", False, True, velbus.send, module_address)
     counter.set_unit(ENERGY_KILO_WATT_HOUR)
     module._channels[1] = counter
 

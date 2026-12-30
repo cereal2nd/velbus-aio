@@ -8,10 +8,10 @@ from copy import deepcopy
 from pathlib import Path
 from urllib.parse import quote
 
+from fake_manager import FakeManager
 import pytest
 import pytest_asyncio
 
-from fake_manager import FakeManager
 from velbusaio.controller import Velbus
 from velbusaio.exceptions import VelbusConnectionFailed
 from velbusaio.messages.switch_relay_on import SwitchRelayOnMessage

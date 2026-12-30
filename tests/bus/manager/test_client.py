@@ -7,16 +7,14 @@ import json
 from pathlib import Path
 
 import aiohttp
+from fake_manager import FakeManager
 import pytest
 
-from fake_manager import FakeManager
-from velbusaio.exceptions import VelbusAuthenticationFailed
 from velbusaio.bus.manager.client import ManagerClient
 from velbusaio.bus.manager.errors import VelbusManagerError
+from velbusaio.exceptions import VelbusAuthenticationFailed
 
-_INSTALLATION = json.loads(
-    (Path(__file__).with_name("installation.json")).read_text()
-)
+_INSTALLATION = json.loads((Path(__file__).with_name("installation.json")).read_text())
 
 
 @pytest.mark.asyncio
@@ -47,9 +45,7 @@ async def test_get_actors_include_properties(open_manager: FakeManager) -> None:
 @pytest.mark.asyncio
 async def test_bearer_token_sent(open_manager: FakeManager) -> None:
     """The client attaches Authorization when an access token is set."""
-    manager = FakeManager(
-        _INSTALLATION, access_token="secret", require_auth=True
-    )
+    manager = FakeManager(_INSTALLATION, access_token="secret", require_auth=True)
     await manager.start()
     client = ManagerClient(manager.host, manager.port, access_token="secret")
     try:
@@ -64,9 +60,7 @@ async def test_bearer_token_sent(open_manager: FakeManager) -> None:
 @pytest.mark.asyncio
 async def test_unauthorized_raises_authentication_failed() -> None:
     """HTTP 401 is mapped to VelbusAuthenticationFailed."""
-    manager = FakeManager(
-        _INSTALLATION, access_token="good", require_auth=True
-    )
+    manager = FakeManager(_INSTALLATION, access_token="good", require_auth=True)
     await manager.start()
     client = ManagerClient(manager.host, manager.port, access_token="bad")
     try:

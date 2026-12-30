@@ -162,7 +162,7 @@ class TestActionTable:
     @pytest.mark.asyncio
     async def test_load_set_and_clear(self):
         """Test Load set and clear."""
-        store: dict[int, int] = dict.fromkeys(range(0x0000, 0x00F0), 0xFF)
+        store: dict[int, int] = dict.fromkeys(range(0x00F0), 0xFF)
         writer = AsyncMock()
 
         async def respond(msg):
@@ -260,7 +260,9 @@ class TestActionTable:
         from pathlib import Path
 
         spec = json.loads(
-            (Path(__file__).parents[1] / "velbusaio/module_spec/48.json").read_text(encoding="utf-8")
+            (Path(__file__).parents[1] / "velbusaio/module_spec/48.json").read_text(
+                encoding="utf-8"
+            )
         )["Memory"]["ActionTable"]
         tables = build_action_tables(MemoryBackend(0x48, AsyncMock()), spec)
         assert tables[1].slot_count == 36
@@ -270,9 +272,7 @@ class TestActionTable:
     @pytest.mark.asyncio
     async def test_shared_v2_table_filters_by_channel(self):
         """Test -20 shared 7-byte table filters by subject channel."""
-        store: dict[int, int] = dict.fromkeys(
-            range(0x00E8, 0x00E8 + 144 * 7), 0xFF
-        )
+        store: dict[int, int] = dict.fromkeys(range(0x00E8, 0x00E8 + 144 * 7), 0xFF)
         # Also NO/NC addresses
         for noc in (0x0010, 0x0024):
             store[noc] = 0xFF
@@ -372,9 +372,7 @@ class TestActionTable:
         )
         assert slot.empty is False
         assert slot.to_bytes() == bytes([0x10, 0x01, 0x00, 0x05, 0xFF])
-        parsed = ActionSlot.from_bytes(
-            0, slot.to_bytes(), "blind_classic", slot_size=5
-        )
+        parsed = ActionSlot.from_bytes(0, slot.to_bytes(), "blind_classic", slot_size=5)
         assert parsed.action_key == "up"
         assert parsed.time3 == 0xFF
 

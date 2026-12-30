@@ -196,7 +196,9 @@ class TestDeclarativeMessage:
             _command_code = 0xE4
             _data_length = 1
 
-            temp_type = ComputedField(parser=lambda data: 0, default=0, serializable=True)
+            temp_type = ComputedField(
+                parser=lambda data: 0, default=0, serializable=True
+            )
             temp = Field(
                 byte_index=1,
                 default=0,
