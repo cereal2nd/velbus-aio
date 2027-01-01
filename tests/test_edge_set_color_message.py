@@ -27,10 +27,19 @@ class TestSetEdgeColorMessageEncoding:
         msg.color_idx = 2
         assert msg.data_to_binary() == bytes([0xD4, 0x88, 0x00, 0x22])
 
-    def test_turn_off_resets_packet(self) -> None:
+    def test_turn_off_ambient_left_edge_signum_parity(self) -> None:
+        """Turn-off applies background to the selected edge with default palette."""
         msg = SetEdgeColorMessage()
         msg.turn_off = True
-        assert msg.data_to_binary() == bytes([0xD4, 0x00, 0x00, 0x00])
+        msg.apply_background_color = True
+        msg.apply_to_left_edge = True
+        assert msg.data_to_binary() == bytes([0xD4, 0x01, 0x01, 0x00])
+
+    def test_turn_off_feedback_continuous(self) -> None:
+        msg = SetEdgeColorMessage()
+        msg.turn_off = True
+        msg.apply_continuous_feedback_color = True
+        assert msg.data_to_binary() == bytes([0xD4, 0x02, 0x00, 0x00])
 
     def test_all_pages_nibble(self) -> None:
         msg = SetEdgeColorMessage()
