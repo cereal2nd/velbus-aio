@@ -48,8 +48,6 @@ dev = [
 "Bug Reports" = "https://github.com/Cereal2nd/velbus-aio/issues"
 
 [tool.setuptools]
-platforms = ["any"]
-zip-safe  = false
 include-package-data = true
 
 [tool.setuptools.packages.find]
