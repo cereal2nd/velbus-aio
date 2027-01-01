@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "velbus-aio"
 license = "Apache-2.0"
-version = "2026.12.4"
+version = "2027.1.0"
 description = "Asyncio Python library to control the Velbus home automation system."
 readme = "README.md"
 authors = [
@@ -63,7 +63,7 @@ exclude_dirs = ["tests"]
 skips = ["B101", "B301", "B403", "B323", "B104", "B110"]
 
 [tool.bumpver]
-current_version = "2026.12.4"
+current_version = "2027.1.0"
 version_pattern = "YYYY.MM.INC0"
 commit_message = "bump version {old_version} -> {new_version}"
 commit = true
