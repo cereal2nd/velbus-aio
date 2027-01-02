@@ -139,13 +139,18 @@ async def test_unit_is_read_again_on_rescan(start_house) -> None:
 
 
 @pytest.mark.asyncio
-async def test_disabled_counter_becomes_a_button_on_rescan(start_house) -> None:
-    """The unit from before must not keep the counter alive."""
+@pytest.mark.parametrize("change", ["disabled", "wind speed"])
+async def test_counter_becomes_a_button_on_rescan(start_house, change: str) -> None:
+    """What was known from before must not keep the counter alive."""
     house = await start_house(
         module("VMB7IN", [counter(1, 2.0, 40.0)]), units={"CNT1": units("W", "kWh")}
     )
-    meter = house.manager.installation["modules"][0]["channels"][0]
-    meter["properties"]["CounterEnabled"] = False
+    assert house.channel(1).get_categories() == ["sensor"]
+    if change == "disabled":
+        meter = house.manager.installation["modules"][0]["channels"][0]
+        meter["properties"]["CounterEnabled"] = False
+    else:
+        house.manager.units["CNT1"] = units("m/s", "m/s")
 
     await house.velbus.scan()
 

@@ -16,6 +16,7 @@ from velbusaio.bus.manager.commands import ManagerCommandTranslator
 from velbusaio.bus.manager.effects import apply_command_effect
 from velbusaio.bus.manager.errors import VelbusManagerError
 from velbusaio.bus.manager.mapping import (
+    NO_COUNTER,
     manager_module_type_to_code,
     map_counter_properties,
     map_module_properties,
@@ -364,6 +365,8 @@ class ManagerBackend:
                         known_unit = self._counter_units.pop(thing_id, None)
                         if props.get("CounterEnabled"):
                             counters.append((thing_id, known_unit, props))
+                        else:
+                            await chan.update(NO_COUNTER)
                     if chan is not None and props:
                         updates = self._map_channel(thing_id, chan, props)
                         if updates:
@@ -417,8 +420,8 @@ class ManagerBackend:
         self._counter_units[thing_id] = unit
         address, channel_num = self._thing_channels[thing_id]
         module = self.controller.get_module(address)
-        updates = map_counter_properties(properties, unit)
-        if module is not None and updates:
+        updates = map_counter_properties(properties, unit) or NO_COUNTER
+        if module is not None:
             await module.apply_manager_channel_update(channel_num, updates)
 
     def _map_channel(

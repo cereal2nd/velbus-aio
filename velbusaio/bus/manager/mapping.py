@@ -74,6 +74,9 @@ _COUNTER_UNITS: dict[str, tuple[str, int]] = {
     "l": (VOLUME_LITERS_HOUR, 1),
 }
 
+# Clears a ButtonCounter whose input does not count, or not in one of these units
+NO_COUNTER: dict[str, Any] = {"total": None, "rate": None, "Unit": None}
+
 # Properties that stand for an override; which ones are used differs per module.
 _OVERRIDE_PROPERTIES = {
     "inhibit": ("Inhibit", "InhibitUp", "InhibitDown"),
