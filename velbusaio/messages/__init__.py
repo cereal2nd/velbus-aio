@@ -16,9 +16,9 @@ from velbusaio.messages.bus_error_counter_status_request import (
     BusErrorStatusRequestMessage,
 )
 from velbusaio.messages.bus_off import BusOffMessage
-from velbusaio.messages.cancel_forced_off import CancelForcedOff
-from velbusaio.messages.cancel_forced_on import CancelForcedOn
-from velbusaio.messages.cancel_inhibit import CancelInhibit
+from velbusaio.messages.cancel_forced_off import CancelForcedOff, CancelForcedOffBitmask
+from velbusaio.messages.cancel_forced_on import CancelForcedOn, CancelForcedOnBitmask
+from velbusaio.messages.cancel_inhibit import CancelInhibit, CancelInhibitBitmask
 from velbusaio.messages.channel_name_part1 import (
     ChannelNamePart1Message,
     ChannelNamePart1Message2,
@@ -53,9 +53,9 @@ from velbusaio.messages.dimmer_channel_status import DimmerChannelStatusMessage
 from velbusaio.messages.dimmer_module_status import DimmerModuleStatusMessage
 from velbusaio.messages.dimmer_status import DimmerStatusMessage
 from velbusaio.messages.fast_blinking_led import FastBlinkingLedMessage
-from velbusaio.messages.forced_off import ForcedOff
-from velbusaio.messages.forced_on import ForcedOn
-from velbusaio.messages.inhibit import Inhibit
+from velbusaio.messages.forced_off import ForcedOff, ForcedOffBitmask
+from velbusaio.messages.forced_on import ForcedOn, ForcedOnBitmask
+from velbusaio.messages.inhibit import Inhibit, InhibitBitmask
 from velbusaio.messages.interface_status_request import InterfaceStatusRequestMessage
 from velbusaio.messages.ir_receiver_status import IRReceiverStatusMessage
 from velbusaio.messages.light_value_request import LightValueRequest
@@ -132,8 +132,11 @@ __all__ = [
     "BusErrorStatusRequestMessage",
     "BusOffMessage",
     "CancelForcedOff",
+    "CancelForcedOffBitmask",
     "CancelForcedOn",
+    "CancelForcedOnBitmask",
     "CancelInhibit",
+    "CancelInhibitBitmask",
     "ChannelNamePart1Message",
     "ChannelNamePart1Message2",
     "ChannelNamePart1Message3",
@@ -164,9 +167,12 @@ __all__ = [
     "DimmerStatusMessage",
     "FastBlinkingLedMessage",
     "ForcedOff",
+    "ForcedOffBitmask",
     "ForcedOn",
+    "ForcedOnBitmask",
     "IRReceiverStatusMessage",
     "Inhibit",
+    "InhibitBitmask",
     "InterfaceStatusRequestMessage",
     "KwhStatusMessage",
     "LightValueRequest",

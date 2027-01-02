@@ -12,6 +12,13 @@ from velbusaio.config import ConfigParameter
 class Blind(ForceInhibitSupport, Channel):
     """A blind channel."""
 
+    # The command that forces other outputs off forces a blind up, and the other way
+    # around for down.
+    override_commands = ForceInhibitSupport.override_commands | {
+        "forced_on": (0x12, 0x13),
+        "forced_off": (0x14, 0x15),
+    }
+
     _state: int | None = None
     # State reports the direction of *movement*: moving up, moving down or stopped
     _position: int | None = None

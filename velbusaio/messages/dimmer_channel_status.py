@@ -14,6 +14,7 @@ from velbusaio.message_fields import (
 )
 
 COMMAND_CODE = 0xB8
+CHANNEL_SETTING_MASK = 0x03  # other bits have an unrelated meaning
 CHANNEL_NORMAL = 0x00
 CHANNEL_INHIBITED = 0x01
 CHANNEL_FORCED_ON = 0x02
@@ -41,19 +42,27 @@ class DimmerChannelStatusMessage(DeclarativeMessage):
 
     def is_normal(self) -> bool:
         """:return: bool"""
-        return bool(self.disable_inhibit_forced == CHANNEL_NORMAL)
+        return bool(
+            self.disable_inhibit_forced & CHANNEL_SETTING_MASK == CHANNEL_NORMAL
+        )
 
     def is_inhibited(self) -> bool:
         """:return: bool"""
-        return bool(self.disable_inhibit_forced == CHANNEL_INHIBITED)
+        return bool(
+            self.disable_inhibit_forced & CHANNEL_SETTING_MASK == CHANNEL_INHIBITED
+        )
 
     def is_forced_on(self) -> bool:
         """:return: bool"""
-        return bool(self.disable_inhibit_forced == CHANNEL_FORCED_ON)
+        return bool(
+            self.disable_inhibit_forced & CHANNEL_SETTING_MASK == CHANNEL_FORCED_ON
+        )
 
     def is_disabled(self) -> bool:
         """:return: bool"""
-        return bool(self.disable_inhibit_forced == CHANNEL_DISABLED)
+        return bool(
+            self.disable_inhibit_forced & CHANNEL_SETTING_MASK == CHANNEL_DISABLED
+        )
 
     def cur_dimmer_state(self) -> int:
         """:return: int"""

@@ -21,6 +21,11 @@ from velbusaio.message_fields import (
 COMMAND_CODE = 0xEC
 DSTATUS = BLIND_STATUS_JSON_MAP
 
+# Channel setting; 0 is normal and 6 is locked
+BLIND_INHIBITED = (0x01, 0x02, 0x03)  # without preset, preset down, preset up
+BLIND_FORCED_DOWN = 0x04
+BLIND_FORCED_UP = 0x05
+
 
 class BlindMovementMixin:
     """Movement helpers for blind status messages with integer ``status``."""
@@ -53,6 +58,11 @@ class BlindStatusNgMessage(BlindMovementMixin, DeclarativeMessage):
     timeout = ByteField(1)
     status = ByteField(2, json_map=DSTATUS)
     position = ByteField(4, default=None)
+    setting = ComputedField(
+        parser=lambda data: data[5] & 0x07,
+        default=0,
+        serializable=False,
+    )
 
 
 @register(COMMAND_CODE)
@@ -72,6 +82,11 @@ class BlindStatusNg20Message(BlindStatusNgMessage):
     )
     position = ComputedField(
         parser=lambda data: (data[1], data[2]),
+        default=(0, 0),
+        serializable=False,
+    )
+    setting = ComputedField(
+        parser=lambda data: (data[3] & 0x07, (data[3] >> 4) & 0x07),
         default=(0, 0),
         serializable=False,
     )

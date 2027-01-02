@@ -142,7 +142,8 @@ bytes, and bytes 4–6 as a 24-bit integer.
 ### Concrete messages — `velbusaio/messages/*.py`
 
 One class per command (sometimes several variants such as `...Message2` /
-`...Message20` for newer module generations). Older classes subclass `Message`
+`...Message20` for newer module generations, or `...Bitmask` for modules that
+address a channel by its bit instead of its number). Older classes subclass `Message`
 directly and implement `populate` / `data_to_binary` by hand; newer ones subclass
 `DeclarativeMessage` and declare fields. Both styles register through
 `@register()`.

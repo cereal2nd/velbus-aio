@@ -11,9 +11,9 @@ from velbusaio.messages.blind_status import (
     BlindStatusNgMessage,
 )
 from velbusaio.messages.bus_error_counter_status import BusErrorCounterStatusMessage
-from velbusaio.messages.cancel_forced_off import CancelForcedOff
-from velbusaio.messages.cancel_forced_on import CancelForcedOn
-from velbusaio.messages.cancel_inhibit import CancelInhibit
+from velbusaio.messages.cancel_forced_off import CancelForcedOff, CancelForcedOffBitmask
+from velbusaio.messages.cancel_forced_on import CancelForcedOn, CancelForcedOnBitmask
+from velbusaio.messages.cancel_inhibit import CancelInhibit, CancelInhibitBitmask
 from velbusaio.messages.channel_name_part1 import (
     ChannelNamePart1Message,
     ChannelNamePart1Message2,
@@ -38,9 +38,9 @@ from velbusaio.messages.dimmer_channel_status import DimmerChannelStatusMessage
 from velbusaio.messages.dimmer_module_status import DimmerModuleStatusMessage
 from velbusaio.messages.dimmer_status import DimmerStatusMessage
 from velbusaio.messages.fast_blinking_led import FastBlinkingLedMessage
-from velbusaio.messages.forced_off import ForcedOff
-from velbusaio.messages.forced_on import ForcedOn
-from velbusaio.messages.inhibit import Inhibit
+from velbusaio.messages.forced_off import ForcedOff, ForcedOffBitmask
+from velbusaio.messages.forced_on import ForcedOn, ForcedOnBitmask
+from velbusaio.messages.inhibit import Inhibit, InhibitBitmask
 from velbusaio.messages.memory_data import MemoryDataMessage
 from velbusaio.messages.memory_data_block import MemoryDataBlockMessage
 from velbusaio.messages.module_status import (
@@ -115,14 +115,20 @@ class ModuleMessageHandlersMixin(
             # Status messages
             BusErrorCounterStatusMessage: self._handle_bus_error_counter,
             RelayStatusMessage: self._handle_relay_status,
-            RelayStatusMessage2: self._handle_relay_status,
+            RelayStatusMessage2: self._handle_relay_status2,
             RelayStatusMessage3: self._handle_relay_status3,
-            ForcedOn: self._handle_forced_on,
-            ForcedOff: self._handle_forced_off,
-            Inhibit: self._handle_inhibit,
-            CancelForcedOn: self._handle_cancel_forced,
-            CancelForcedOff: self._handle_cancel_forced,
-            CancelInhibit: self._handle_cancel_forced,
+            ForcedOn: self.handle_override_command,
+            ForcedOnBitmask: self.handle_override_command,
+            ForcedOff: self.handle_override_command,
+            ForcedOffBitmask: self.handle_override_command,
+            Inhibit: self.handle_override_command,
+            InhibitBitmask: self.handle_override_command,
+            CancelForcedOn: self.handle_override_command,
+            CancelForcedOnBitmask: self.handle_override_command,
+            CancelForcedOff: self.handle_override_command,
+            CancelForcedOffBitmask: self.handle_override_command,
+            CancelInhibit: self.handle_override_command,
+            CancelInhibitBitmask: self.handle_override_command,
             # Temperature messages
             SensorTemperatureMessage: self._handle_sensor_temperature,
             TempSensorStatusMessage: self._handle_temp_sensor_status,
