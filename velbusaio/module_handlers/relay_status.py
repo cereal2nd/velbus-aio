@@ -36,6 +36,9 @@ _OVERRIDE_STATUS_MESSAGES = {
     0xEE: (DimmerModuleStatusMessage,),
     0xFB: (RelayStatusMessage, RelayStatusMessage3),
 }
+# Signum Manager does not pass on the overrides of these modules: VMB4RY, VMBGP1-20,
+# VMBGP2-20, VMBGP4-20 and VMBGP4PIR-20
+_NO_OVERRIDES_FROM_MANAGER = frozenset({0x08, 0x54, 0x55, 0x56, 0x5F})
 
 
 class RelayStatusHandlersMixin(ChannelUpdateMixin):
@@ -110,6 +113,8 @@ class RelayStatusHandlersMixin(ChannelUpdateMixin):
 
     def _reports_overrides(self) -> bool:
         """Return whether the status of this module tells which outputs are overridden."""
+        if self.manager_transport_active():
+            return self._type not in _NO_OVERRIDES_FROM_MANAGER
         return any(
             commandRegistry.get_command(code, self._type) in messages
             for code, messages in _OVERRIDE_STATUS_MESSAGES.items()

@@ -22,8 +22,8 @@
       "subAddresses": [255, 255, 255, 255],
       "name": "Relay module",
       "moduleType": "VMB1RY",
-      "serialNumber": 12345,
-      "buildNumber": 1247,
+      "serialNumber": "12345",
+      "buildNumber": "1247",
       "velbusType": "None",
       "state": "Created",
       "detected": true,
@@ -35,13 +35,33 @@
           "type": "velbuschannel",
           "parentId": "MOD1RY",
           "channelId": 1,
-          "channelType": "relay",
+          "channelType": "Relay",
           "name": "Relay 1",
           "isVirtual": false,
           "addressIdx": 0,
           "state": "Created",
           "properties": {
-            "On": false
+            "Led": "Off",
+            "On": false,
+            "Timer": false
+          },
+          "isVisible": true
+        },
+        {
+          "id": "CHBTN1",
+          "type": "velbuschannel",
+          "parentId": "MOD1RY",
+          "channelId": 1,
+          "channelType": "Pushbutton",
+          "name": "Local button 1",
+          "isVirtual": false,
+          "isVisible": true,
+          "addressIdx": 0,
+          "state": "Created",
+          "properties": {
+            "LongPressed": false,
+            "Pressed": false,
+            "Released": true
           }
         }
       ],

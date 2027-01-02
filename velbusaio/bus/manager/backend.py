@@ -10,17 +10,20 @@ from typing import TYPE_CHECKING, Any
 
 from aiohttp import ClientSession
 
-from velbusaio.bus.manager.channel_slots import resolve_signum_channel_slot
+from velbusaio.bus.manager.channel_slots import find_signum_channel
 from velbusaio.bus.manager.client import ManagerClient
 from velbusaio.bus.manager.commands import ManagerCommandTranslator
 from velbusaio.bus.manager.effects import apply_command_effect
+from velbusaio.bus.manager.errors import VelbusManagerError
 from velbusaio.bus.manager.mapping import (
     manager_module_type_to_code,
+    map_counter_properties,
     map_module_properties,
+    map_override_properties,
     map_properties_to_update,
     parse_build_number,
 )
-from velbusaio.channels import Dimmer
+from velbusaio.channels import ButtonCounter, Channel, Dimmer, ForceInhibitSupport
 from velbusaio.command_effects import CommandEffect
 from velbusaio.exceptions import (
     VelbusAuthenticationFailed,
@@ -90,6 +93,9 @@ class ManagerBackend:
         self._channel_things: dict[tuple[int, int], str] = {}
         self._thing_channels: dict[str, tuple[int, int]] = {}
         self._module_things: dict[int, str] = {}
+        # By thing ID: units of the counters in use, and last known override properties
+        self._counter_units: dict[str, str] = {}
+        self._override_properties: dict[str, dict[str, bool]] = {}
         self._auth_failed_callbacks: list[AuthFailedCallback] = []
         self._available = False
         self._bus_connected = True
@@ -301,6 +307,7 @@ class ManagerBackend:
             channel_things: dict[tuple[int, int], str] = {}
             thing_channels: dict[str, tuple[int, int]] = {}
             module_things: dict[int, str] = {}
+            counters: list[tuple[str, str | None, dict[str, Any]]] = []
             seen: set[int] = set()
             for actor in actors:
                 if actor.get("type") != "velbusmodule":
@@ -345,18 +352,20 @@ class ManagerBackend:
                 module_things[addr] = str(actor["id"])
                 await module.load_from_manager(actor.get("channels", []))
                 for ch in actor.get("channels", []):
-                    channel_id = resolve_signum_channel_slot(module_type, ch)
-                    if channel_id is None:
+                    match = find_signum_channel(module, ch)
+                    if match is None:
                         continue
+                    channel_id, chan = match
                     thing_id = str(ch["id"])
                     channel_things[(addr, channel_id)] = thing_id
                     thing_channels[thing_id] = (addr, channel_id)
                     props = ch.get("properties") or {}
-                    chan = module.get_channels().get(channel_id)
-                    if chan is None:
-                        chan = module.get_led_pwm_items().get(channel_id)
+                    if isinstance(chan, ButtonCounter):
+                        known_unit = self._counter_units.pop(thing_id, None)
+                        if props.get("CounterEnabled"):
+                            counters.append((thing_id, known_unit, props))
                     if chan is not None and props:
-                        updates = map_properties_to_update(chan, props)
+                        updates = self._map_channel(thing_id, chan, props)
                         if updates:
                             await module.apply_manager_channel_update(
                                 channel_id, updates
@@ -378,9 +387,52 @@ class ManagerBackend:
             self._channel_things = channel_things
             self._thing_channels = thing_channels
             self._module_things = module_things
+            # This takes a request per counter, so only now that live updates get through
+            for thing_id, known_unit, props in counters:
+                await self._load_counter(thing_id, known_unit, props)
             stale = set(self.controller.get_modules()) - seen
             for address in stale:
                 await self.controller.remove_stale_module(address)
+
+    async def _load_counter(
+        self, thing_id: str, known_unit: str | None, properties: dict[str, Any]
+    ) -> None:
+        """Apply the values of a counter, whose unit is not part of the snapshot."""
+        unit = known_unit
+        try:
+            thing = await self._client.get_thing(thing_id)
+        except VelbusManagerError as err:
+            _LOGGER.warning("Cannot read the unit of counter %s: %s", thing_id, err)
+        else:
+            unit = next(
+                (
+                    prop.get("unit")
+                    for prop in thing.get("properties", [])
+                    if prop.get("title") == "TotalCounter"
+                ),
+                None,
+            )
+        if unit is None:
+            return
+        self._counter_units[thing_id] = unit
+        address, channel_num = self._thing_channels[thing_id]
+        module = self.controller.get_module(address)
+        updates = map_counter_properties(properties, unit)
+        if module is not None and updates:
+            await module.apply_manager_channel_update(channel_num, updates)
+
+    def _map_channel(
+        self, thing_id: str, channel: Channel, properties: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Translate channel properties, with what is known about the thing."""
+        updates = map_properties_to_update(channel, properties)
+        if isinstance(channel, ButtonCounter):
+            unit = self._counter_units.get(thing_id)
+            updates.update(map_counter_properties(properties, unit))
+        if isinstance(channel, ForceInhibitSupport):
+            known = self._override_properties.setdefault(thing_id, {})
+            updates.update(map_override_properties(channel, known, properties))
+        return updates
 
     def _owns_message(self, data: dict[str, Any]) -> bool:
         source = data.get("gatewayId")
@@ -435,7 +487,7 @@ class ManagerBackend:
                 chan = module.get_led_pwm_items().get(channel_num)
             if chan is None:
                 return
-            updates = map_properties_to_update(chan, payload)
+            updates = self._map_channel(thing_id, chan, payload)
             if updates:
                 _LOGGER.debug(
                     "Signum propertyStatus %s address %s ch %s %s",

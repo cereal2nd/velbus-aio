@@ -57,6 +57,10 @@ class ModuleMixinState:
         """Implemented on :class:`~velbusaio.module.Module`."""
         raise NotImplementedError
 
+    def manager_transport_active(self) -> bool:
+        """Implemented on :class:`~velbusaio.module.Module`."""
+        raise NotImplementedError
+
     def calc_channel_offset(self, address: int) -> int:
         """Implemented on :class:`~velbusaio.module.Module`."""
         raise NotImplementedError
