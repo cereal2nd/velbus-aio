@@ -180,12 +180,7 @@ MANUALS: dict[int, Manual] = {
 WITHOUT_MANUAL = {VMB1BLE}
 
 # No status frame of these modules tells whether an output is forced or inhibited.
-SILENT = {
-    VMB4RY,
-    VMBDALI,
-    VMBDALI_20,
-    *(module_type for module_type, manual in MANUALS.items() if 18 in manual.channels),
-}
+SILENT = {VMB4RY, VMBDALI, VMBDALI_20}
 REPORTING = [module_type for module_type in MANUALS if module_type not in SILENT]
 
 NORMAL = {"inhibit": False, "forced_on": False, "forced_off": False}
@@ -195,6 +190,9 @@ FORCED_OFF = NORMAL | {"forced_off": True}
 # Blinds use the same flags: on is up, off is down.
 FORCED_UP = FORCED_ON
 FORCED_DOWN = FORCED_OFF
+# The output of a panel can only be locked.
+LOCKED = {"forced_off": True}
+UNLOCKED = {"forced_off": False}
 
 
 def module_name(module_type: object) -> str | None:
@@ -216,6 +214,7 @@ class Bus:
         module = velbus.get_module(ADDRESS)
         assert module is not None
         await module._load_default_channels()
+        await module._load_properties()
         bus = cls(velbus, module)
         if module_type in (VMBDALI, VMBDALI_20):
             for channel in _DALI.channels:
@@ -350,7 +349,18 @@ async def test_every_module_with_switches_has_a_manual(tmp_path) -> None:
         # 0xFB -20 relays: one byte of channel bits per setting
         (VMB4RYLD_20, "FB 01 02 01 80 00 00 00", {1: FORCED_ON, 2: INHIBITED}),
         (VMB4RYLD_20, "FB 01 02 01 80 00 00 00", {3: NORMAL, 8: FORCED_OFF}),
-        # 0xEE -20 dimmers: same layout
+        # 0xED panels: DATABYTE4 bit 6 is the lock of the output, the others are not
+        (VMBEL1, "ED 00 01 40 00 00 00", {18: LOCKED}),
+        (VMBEL4_20, "ED 01 0F B8 0F 00 03", {18: UNLOCKED}),
+        (VMBGP4_20, "ED 00 0F C0 00 00 00", {18: LOCKED}),
+        (VMBEL4PIR_20, "ED 10 0F 40 00 00 00 00", {18: LOCKED}),
+        (VMBELPIR, "ED 04 01 40 00 00 00 00", {18: LOCKED}),
+        (VMBELPIR, "ED 04 01 B8 FF 00 00 00", {18: UNLOCKED}),
+        (VMBEL2PIR_20, "ED 04 03 C0 00 00 00 00", {18: LOCKED}),
+        (VMBEL2PIR_20, "ED 04 03 B8 FF 00 00 00", {18: UNLOCKED}),
+        (VMBGP4PIR_20, "ED 10 0F 40 00 00 00 00", {18: LOCKED}),
+        (VMBGP4PIR_20, "ED 10 0F B8 FF 00 00 00", {18: UNLOCKED}),
+        # 0xEE -20 dimmers: same layout as the -20 relays
         (VMB8DC_20, "EE 01 02 01 80 00 00 00", {1: FORCED_ON, 2: INHIBITED}),
         (VMB8DC_20, "EE 01 02 01 80 00 00 00", {3: NORMAL, 8: FORCED_OFF}),
     ],
@@ -370,7 +380,7 @@ async def test_status_frame_sets_override_state(
     await bus.receive(*bytes.fromhex(frame))
 
     for channel, state in expected.items():
-        assert bus.state(channel) == state
+        assert {flag: bus.state(channel)[flag] for flag in state} == state
 
 
 @pytest.mark.asyncio
@@ -393,16 +403,13 @@ async def test_switch_asks_the_module_for_its_state(module_type: int, tmp_path) 
     bus = await Bus.with_module(module_type, str(tmp_path))
 
     for channel in manual.channels:
+        # Panels have one status for the whole module and ignore the channel byte.
+        channel_bit = 0 if channel == 18 else 1 << (channel - 1)
         for switch in bus.overrides(channel).values():
             for value in (True, False):
                 await switch.set_value(value)
                 assert bus.sent()[1:] == [
-                    RawMessage(
-                        PRIORITY_LOW,
-                        ADDRESS,
-                        False,
-                        bytes([0xFA, 1 << (channel - 1)]),
-                    )
+                    RawMessage(PRIORITY_LOW, ADDRESS, False, bytes([0xFA, channel_bit]))
                 ]
                 assert bus.state(channel) == NORMAL
 
@@ -488,8 +495,6 @@ async def test_cancel_leaves_other_overrides_alone(tmp_path) -> None:
         (VMB4RY, "14 04 FF FF FF", "15 04", {2: NORMAL, 3: FORCED_ON}),
         (VMB4RY, "12 05 FF FF FF", "13 05", {1: FORCED_OFF, 2: NORMAL, 3: FORCED_OFF}),
         (VMB4RY, "16 FF FF FF FF", "17 FF", dict.fromkeys(range(1, 5), INHIBITED)),
-        (VMBEL1, "12 12 FF FF FF", "13 12", {18: FORCED_OFF}),
-        (VMBGP4_20, "12 FF FF FF FF", "13 FF", {18: FORCED_OFF}),
         (VMBDALI_20, "12 40 FF FF FF", "13 40", {16: NORMAL, 64: FORCED_OFF}),
         (VMBDALI, "12 FF FF FF FF", "13 FF", {1: FORCED_OFF, 64: FORCED_OFF}),
     ],
@@ -535,6 +540,8 @@ async def test_timed_command_is_not_remembered(delay: str, tmp_path) -> None:
         (VMB2BLE, "12 03 FF FF FF", "FA 03"),
         (VMB8DC_20, "16 03 FF FF FF", "FA 04"),
         (VMB2BLE_20, "15 FF", "FA 03"),
+        (VMBEL1, "12 12 FF FF FF", "FA 00"),
+        (VMBGP4_20, "13 FF", "FA 00"),
     ],
     ids=module_name,
 )
@@ -574,5 +581,7 @@ async def test_locking_a_whole_sub_address_is_not_an_output_override(tmp_path) -
     bus.add_sub_addresses(0x30, 0x31)
 
     await bus.receive(0x12, 0xFF, 0xFF, 0xFF, 0xFF, priority=PRIORITY_HIGH, to=0x30)
+    await bus.receive(0xED, 0x00, 0x00, 0x40, 0xFF, 0x00, 0x00, to=0x30)
 
     assert bus.state(18) == NORMAL
+    assert bus.sent() == []

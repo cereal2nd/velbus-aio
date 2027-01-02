@@ -31,6 +31,7 @@ class ModuleStatusMessage(DeclarativeMessage):
     led_on = ChannelsField(1)
     led_slow_blinking = ChannelsField(2)
     led_fast_blinking = ChannelsField(3)
+    output_locked = BitField(2, 1 << 6, as_bool=True, default=False)  # panels only
 
 
 @register(COMMAND_CODE)
@@ -43,6 +44,7 @@ class ModuleStatusMessage2(DeclarativeMessage):
     closed = ChannelsField(0)
     enabled = ChannelsField(1)
     normal = ChannelsField(2)
+    output_locked = BitField(2, 1 << 6, as_bool=True, default=False)  # panels only
     locked = ChannelsField(3)
     programenabled = ChannelsField(4)
     selected_program = BitField(5, 0x03, serializable=True)
@@ -70,6 +72,7 @@ class ModuleStatusPirMessage(DeclarativeMessage):
     low_temp_alarm = BitField(0, 1 << 6, as_bool=True, default=False)  # data[0] bit 7
     high_temp_alarm = BitField(0, 1 << 7, as_bool=True, default=False)  # data[0] bit 8
     light_value = Int16Field(1)  # data[1] and data[2]
+    output_locked = BitField(2, 1 << 6, as_bool=True, default=False)  # panels only
     selected_program = BitField(5, 0x03)  # data[5]
     selected_program_str = ComputedField(
         parser=lambda data: PROGRAM_SELECTION[data[5] & 0x03],
@@ -94,6 +97,7 @@ class ModuleStatusGP4PirMessage(DeclarativeMessage):
         default=[],
         serializable=False,
     )  # data[1] bits 0-3; upper nibble carries light_value
+    output_locked = BitField(2, 1 << 6, as_bool=True, default=False)  # panels only
     locked = ChannelsField(3)  # data[3]
     light_value = ComputedField(
         parser=lambda data: ((data[1] & 0x30) << 4) + data[2],

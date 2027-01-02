@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from velbusaio.channels import Button, ButtonCounter, Sensor
+from velbusaio.channels import Button, ButtonCounter, Relay, Sensor
 from velbusaio.helpers import keys_exists
 from velbusaio.messages.counter_status import CounterStatusMessage
 from velbusaio.messages.module_status import (
@@ -14,9 +14,23 @@ from velbusaio.messages.module_status import (
 from velbusaio.messages.push_button_status import PushButtonStatusMessage
 from velbusaio.module_handlers._updates import ChannelUpdateMixin
 
+_PANEL_OUTPUT_CHANNEL = 18
+
 
 class ButtonModuleStatusHandlersMixin(ChannelUpdateMixin):
     """Handlers for button edges, module status snapshots, and counters."""
+
+    async def _update_panel_output(
+        self,
+        message: ModuleStatusMessage
+        | ModuleStatusMessage2
+        | ModuleStatusPirMessage
+        | ModuleStatusGP4PirMessage,
+    ) -> None:
+        """Follow the lock of the open collector output, which only panels have."""
+        output = self._channels.get(_PANEL_OUTPUT_CHANNEL)
+        if isinstance(output, Relay) and message.address == self._address:
+            await output.update({"forced_off": message.output_locked})
 
     async def _handle_push_button_status(
         self, message: PushButtonStatusMessage, channel_offset: int
@@ -50,6 +64,7 @@ class ButtonModuleStatusHandlersMixin(ChannelUpdateMixin):
         self, message: ModuleStatusMessage, channel_offset: int
     ) -> None:
         """Handle module status messages."""
+        await self._update_panel_output(message)
         for channel_id in range(1, 9):
             channel = self._translate_channel_name(channel_id + channel_offset)
             if channel_id in message.closed:
@@ -63,6 +78,7 @@ class ButtonModuleStatusHandlersMixin(ChannelUpdateMixin):
         self, message: ModuleStatusMessage2, channel_offset: int
     ) -> None:
         """Handle module status 2 messages."""
+        await self._update_panel_output(message)
         for channel_id in range(1, 9):
             channel = self._translate_channel_name(channel_id + channel_offset)
             if channel_id in message.closed:
@@ -99,6 +115,7 @@ class ButtonModuleStatusHandlersMixin(ChannelUpdateMixin):
 
     async def _handle_module_status_pir(self, message: ModuleStatusPirMessage) -> None:
         """Handle PIR module status messages."""
+        await self._update_panel_output(message)
         await self._update_property("light_value", {"cur": message.light_value})
         await self._update_channel(1, {"closed": message.dark})
         await self._update_channel(2, {"closed": message.light})
@@ -119,6 +136,7 @@ class ButtonModuleStatusHandlersMixin(ChannelUpdateMixin):
         self, message: ModuleStatusGP4PirMessage, channel_offset: int
     ) -> None:
         """Handle GP4 PIR module status messages."""
+        await self._update_panel_output(message)
         await self._update_property("light_value", {"cur": message.light_value})
         for channel_id in range(1, 9):
             channel = self._translate_channel_name(channel_id + channel_offset)

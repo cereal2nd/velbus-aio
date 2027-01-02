@@ -8,6 +8,12 @@ from velbusaio.messages.blind_status import BlindStatusNg20Message, BlindStatusN
 from velbusaio.messages.bus_error_counter_status import BusErrorCounterStatusMessage
 from velbusaio.messages.dimmer_channel_status import DimmerChannelStatusMessage
 from velbusaio.messages.dimmer_module_status import DimmerModuleStatusMessage
+from velbusaio.messages.module_status import (
+    ModuleStatusGP4PirMessage,
+    ModuleStatusMessage,
+    ModuleStatusMessage2,
+    ModuleStatusPirMessage,
+)
 from velbusaio.messages.module_status_request import ModuleStatusRequestMessage
 from velbusaio.messages.override_command import OverrideCommandMessage
 from velbusaio.messages.relay_status import (
@@ -21,6 +27,12 @@ from velbusaio.module_handlers._updates import ChannelUpdateMixin
 _OVERRIDE_STATUS_MESSAGES = {
     0xB8: (DimmerChannelStatusMessage,),
     0xEC: (BlindStatusNgMessage, BlindStatusNg20Message),
+    0xED: (
+        ModuleStatusMessage,
+        ModuleStatusMessage2,
+        ModuleStatusPirMessage,
+        ModuleStatusGP4PirMessage,
+    ),
     0xEE: (DimmerModuleStatusMessage,),
     0xFB: (RelayStatusMessage, RelayStatusMessage3),
 }
