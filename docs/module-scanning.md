@@ -5,11 +5,13 @@ objects with channels, properties and names.
 
 ## Entry points
 
-| Call                 | Location                  | Behavior                                                                                                                                    |
-| -------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Velbus.start()`     | `velbusaio/controller.py` | Authenticate if needed; ensure the cache dir exists; if a VLP file was supplied use the offline path, otherwise run `PacketHandler.scan()`. |
-| `Velbus.scan()`      | `velbusaio/controller.py` | `PacketHandler.scan(reload_cache=True)` — forces per-address cache deletion.                                                                |
-| `PacketHandler.scan` | `velbusaio/handler.py`    | The full bus discovery routine.                                                                                                             |
+| Call                 | Location                  | Behavior                                                                                                                                                                                       |
+| -------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Velbus.start()`     | `velbusaio/controller.py` | Ensure the cache dir exists, then call the backend's `start()`. Raw bus: load the VLP file if one was supplied, otherwise run `PacketHandler.scan()`. Manager: see [manager.md](./manager.md). |
+| `Velbus.scan()`      | `velbusaio/controller.py` | Call the backend's `scan()`. Raw bus: `PacketHandler.scan(reload_cache=True)`, which deletes the per-address cache.                                                                            |
+| `PacketHandler.scan` | `velbusaio/handler.py`    | The full bus discovery routine.                                                                                                                                                                |
+
+This page describes the raw bus. Authentication happens earlier, in `connect()`.
 
 ## Scan-complete callback (integrators)
 

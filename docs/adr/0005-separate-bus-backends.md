@@ -1,6 +1,6 @@
-# 0006. Separate raw and Manager bus backends
+# 0005. Separate raw and Manager bus backends
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-18 (commit `a245c78`; recorded 2026-12-28)
 
 ## Context

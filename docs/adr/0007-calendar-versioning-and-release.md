@@ -1,6 +1,6 @@
-# 0008. Calendar versions, publish from GitHub releases
+# 0007. Calendar versions, publish from GitHub releases
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2023-05-05 (versioning, commit `1607555`), 2026-11-07 (publishing, commit
   `a9f3831`); recorded 2026-12-28
 

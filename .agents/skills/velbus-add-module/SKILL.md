@@ -27,17 +27,19 @@ the manual states from which build a memory map applies.
 
 - Do not guess memory addresses. A wrong address means writing the wrong EEPROM
   byte; leave the section out if the manual does not give it.
-- `CommandToClass` must list every command the module transmits. Entries in
-  `global.json` are merged in, so do not repeat them.
+- `CommandToClass` must list every frame the module transmits that the library
+  decodes, and every command the library looks up per module type before sending
+  (channel commands, `EF` for channel names, `B3` for program selection). Entries
+  in `global.json` are merged in, so do not repeat them.
 - Keys are sorted alphabetically (`python3 scripts/parse_specs.py --fix`).
 
 ## Step 3: Messages and channels
 
 - New command layout: add a `DeclarativeMessage` with `@register()` in
   `velbusaio/messages/`, then map it in the spec.
-- A message that updates state needs a handler in `module_handlers.py`.
+- A message that updates state needs a handler in `module_handlers/`.
 - An outbound command needs `command_effect()` to work on `manager://`
-  ([ADR 0007](../../docs/adr/0007-command-effects.md)).
+  ([ADR 0006](../../../docs/adr/0006-command-effects.md)).
 - If the Signum Manager type name differs, add it to `_TYPE_NAME_OVERRIDES` in
   `velbusaio/bus/manager/mapping.py`.
 - For settings a user can change, follow
@@ -52,6 +54,6 @@ uv run python scripts/parse_specs.py
 uv run python scripts/validate_command_specs.py
 ```
 
-Then run [velbus-spec-check](../velbus-spec-check/SKILL.md) to compare the spec
-with the manual. Manuals contain misprints, so confirm example values against a
+Then ask the user to run `/velbus-spec-check`
+([skill](../velbus-spec-check/SKILL.md)) to compare the spec with the manual. Manuals contain misprints, so confirm example values against a
 second source.

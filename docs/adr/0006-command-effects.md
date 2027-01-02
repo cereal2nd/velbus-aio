@@ -1,6 +1,6 @@
-# 0007. Translate commands for Manager through effects
+# 0006. Translate commands for Manager through effects
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-18 (commit `a245c78`; recorded 2026-12-28)
 
 ## Context

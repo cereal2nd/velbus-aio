@@ -1,6 +1,6 @@
-# 0003. Describe modules in JSON specs
+# 0002. Describe modules in JSON specs
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2024-10-21 (commit `97a1c68`; recorded 2026-12-28)
 
 ## Context

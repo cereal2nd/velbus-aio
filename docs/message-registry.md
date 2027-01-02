@@ -42,8 +42,9 @@ by class name. The decorator does not bind a command byte.
 
 ### `CommandRegistry`
 
-Holds `{module_type -> {command_value -> class}}`. There are no defaults shared
-across module types: what a byte means for a module comes only from its spec.
+Holds `{module_type -> {command_value -> class}}`. It has no defaults of its own:
+what a byte means for a module comes from its spec, merged with the commands all
+modules share in `module_spec/global.json`.
 
 | Method                                                        | Purpose                                                                                                                 |
 | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -99,24 +100,22 @@ Abstract base for typed messages. Attributes: `priority`, `address`, `rtr`,
 `ParserError` is raised by `parser_error` when a frame doesn't match
 expectations.
 
-### `DeclarativeMessage` — `velbusaio/message_fields.py`
+### `DeclarativeMessage` — `velbusaio/message_fields/`
 
 A `Message` subclass that generates the boilerplate from declared fields. Class
 vars configure behavior:
 
-| Class var                                          | Meaning                                                         |
-| -------------------------------------------------- | --------------------------------------------------------------- |
-| `_command_code`                                    | Command byte for this message.                                  |
-| `_module_types`                                    | Module types for auto-registration (with `_auto_register`).     |
-| `_priority` / `_rtr` / `_data_length`              | Defaults / validation for the frame.                            |
-| `_auto_register`                                   | If True, register in `commandRegistry` via `__init_subclass__`. |
-| `_generates_data_to_binary` / `_generates_to_json` | Toggle generated serializers.                                   |
+| Class var                                          | Meaning                              |
+| -------------------------------------------------- | ------------------------------------ |
+| `_command_code`                                    | Command byte for this message.       |
+| `_priority` / `_rtr` / `_data_length`              | Defaults / validation for the frame. |
+| `_generates_data_to_binary` / `_generates_to_json` | Toggle generated serializers.        |
 
 `__init_subclass__` collects the declared `Field` descriptors and auto-generates
 `__init__`, `set_defaults`, `populate`, and (optionally) `data_to_binary` /
 `to_json`, unless the subclass defines them explicitly.
 
-### Fields — `velbusaio/message_fields.py`
+### Fields — `velbusaio/message_fields/`
 
 Field descriptors declare how a byte offset maps to a Python attribute, so
 subclasses read like a spec. Available field types include: `ByteField`,
@@ -174,7 +173,7 @@ sequenceDiagram
 | Registry                  | `velbusaio/command_registry.py` — `CommandRegistry`, `commandRegistry`, `register`, `MESSAGE_CATALOG`, `MODULE_DIRECTORY` |
 | Runtime lookup            | `velbusaio/handler.py` — `handle` (`has_command` / `get_command`)                                                         |
 | Message base              | `velbusaio/message.py` — `Message`, `ParserError`                                                                         |
-| Declarative base + fields | `velbusaio/message_fields.py` — `DeclarativeMessage`, `Field` subclasses                                                  |
+| Declarative base + fields | `velbusaio/message_fields/` — `DeclarativeMessage`, `Field` subclasses                                                    |
 | Import side effects       | `velbusaio/messages/_loader.py` — `load_all_messages`                                                                     |
 | Spec binding              | `velbusaio/module.py` — `initialize`; `velbusaio/module_spec/*.json` — `CommandToClass`                                   |
 | Message example           | `velbusaio/messages/relay_status.py` — `RelayStatusMessage`                                                               |

@@ -6,4 +6,7 @@
 - [ ] `mypy velbusaio` passes
 - [ ] `pre-commit run --all-files` passes
 - [ ] Docs updated if behaviour or structure changed
-- [ ] Architecture decision record added or superseded, if this changes how the library is built ([docs/adr](https://github.com/Cereal2nd/velbus-aio/blob/master/docs/adr/README.md))
+
+## Tips for the (human) reviewer
+
+<!-- The few specific things worth checking by hand. -->

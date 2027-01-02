@@ -325,8 +325,7 @@ the internal keys `Module._update_channel` expects, for example:
 | `is_connected`   | Protocol connected                     | Manager WS **and** gateway bus `Connected`                  |
 | Authentication   | TLS / Velbus auth on gateway port      | Optional Bearer token on Manager API                        |
 
-See also the limitations called out in the root [README](../README.md#supported-connections):
-no EEPROM configuration UI path, emulated dimmer restore level, plain HTTP on 4201.
+Limitations of Manager mode: no EEPROM configuration UI path, emulated dimmer restore level, plain HTTP on 4201.
 
 ## Testing and parity tooling
 
@@ -348,4 +347,4 @@ pytest tests/bus/manager/
 - **New module types** — ensure `moduleType` strings resolve in `manager_module_type_to_code`; add overrides in `mapping._TYPE_NAME_OVERRIDES` if Signum naming diverges.
 - **Channel ID mismatches** — populate `CHANNEL_REMAPS[module_type_code][signum_id] = velbus_channel`.
 - **New Signum properties** — extend `map_properties_to_update` or `map_module_properties`.
-- **New outbound Velbus commands** — add a branch in `ManagerCommandTranslator.send` and cover it in `tests/bus/manager/test_commands.py`.
+- **New outbound Velbus commands** — implement `command_effect()` on the message, map the effect in `bus/manager/effects.py` and cover it in `tests/bus/manager/test_commands.py`.

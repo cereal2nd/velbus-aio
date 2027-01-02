@@ -7,20 +7,20 @@ Manager (REST and WebSocket). Python 3.13 or newer.
 
 ## Layout
 
-| Path                                                   | Contents                                                        |
-| ------------------------------------------------------ | --------------------------------------------------------------- |
-| `velbusaio/controller.py`                              | `Velbus`, the public entry point                                |
-| `velbusaio/handler.py`                                 | Bus scan and dispatch of incoming frames                        |
-| `velbusaio/module*.py`                                 | `Module`: spec loading, scan loading, message handlers          |
-| `velbusaio/messages/`                                  | One class per bus command                                       |
-| `velbusaio/module_spec/`                               | One JSON file per module type: channels, commands, memory map   |
-| `velbusaio/channels/`                                  | Channel classes exposed to consumers                            |
-| `velbusaio/bus/raw/`                                   | Serial / TCP / TLS backend                                      |
-| `velbusaio/bus/manager/`                               | Signum Manager backend                                          |
-| `velbusaio/memory.py`, `actions.py`, `panel_schema.py` | Module memory (EEPROM) and config panel                         |
-| `tests/`                                               | pytest suite                                                    |
-| `scripts/`                                             | Spec validation and Manager parity tooling                      |
-| `skills/`                                              | Agent skills, linked into `.claude/skills` and `.cursor/skills` |
+| Path                                                 | Contents                                                        |
+| ---------------------------------------------------- | --------------------------------------------------------------- |
+| `velbusaio/controller.py`                            | `Velbus`, the public entry point                                |
+| `velbusaio/handler.py`                               | Bus scan and dispatch of incoming frames                        |
+| `velbusaio/module*`                                  | `Module`: spec loading, scan loading, message handlers          |
+| `velbusaio/messages/`                                | One class per bus command                                       |
+| `velbusaio/module_spec/`                             | One JSON file per module type: channels, commands, memory map   |
+| `velbusaio/channels/`                                | Channel classes exposed to consumers                            |
+| `velbusaio/bus/raw/`                                 | Serial / TCP / TLS backend                                      |
+| `velbusaio/bus/manager/`                             | Signum Manager backend                                          |
+| `velbusaio/memory.py`, `actions/`, `panel_schema.py` | Module memory (EEPROM) and config panel                         |
+| `tests/`                                             | pytest suite                                                    |
+| `scripts/`                                           | Spec validation and Manager parity tooling                      |
+| `.agents/skills/`                                    | Agent skills, linked into `.claude/skills` and `.cursor/skills` |
 
 Start with [docs/README.md](docs/README.md) for how the pieces fit together.
 
@@ -49,7 +49,7 @@ uv run python scripts/validate_command_specs.py
 ## Pitfalls
 
 - A setting that needs an EEPROM write never becomes a Home Assistant entity.
-  See the [velbus-ha-surface](skills/velbus-ha-surface/SKILL.md) skill.
+  See the [velbus-ha-surface](.agents/skills/velbus-ha-surface/SKILL.md) skill.
 - The published Velbus protocol manuals contain misprints. Check an example
   value against the documented format and a second source before using it in a
   test.
@@ -66,12 +66,12 @@ uv run python scripts/validate_command_specs.py
 
 ## Skills
 
-| Skill                                                  | Use it for                                    |
-| ------------------------------------------------------ | --------------------------------------------- |
-| [velbus-add-module](skills/velbus-add-module/SKILL.md) | Supporting a new module type                  |
-| [velbus-ha-surface](skills/velbus-ha-surface/SKILL.md) | Deciding between HA entity and config page    |
-| [velbus-spec-check](skills/velbus-spec-check/SKILL.md) | Comparing module specs with the protocol PDFs |
-| [velbus-retest](skills/velbus-retest/SKILL.md)         | Rescanning a live bus and checking the cache  |
+| Skill                                                          | Use it for                                    |
+| -------------------------------------------------------------- | --------------------------------------------- |
+| [velbus-add-module](.agents/skills/velbus-add-module/SKILL.md) | Supporting a new module type                  |
+| [velbus-ha-surface](.agents/skills/velbus-ha-surface/SKILL.md) | Deciding between HA entity and config page    |
+| [velbus-spec-check](.agents/skills/velbus-spec-check/SKILL.md) | Comparing module specs with the protocol PDFs |
+| [velbus-retest](.agents/skills/velbus-retest/SKILL.md)         | Rescanning a live bus and checking the cache  |
 
 ## Architecture decisions
 

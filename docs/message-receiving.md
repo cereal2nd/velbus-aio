@@ -107,7 +107,7 @@ in-flight load traffic.
 
 ### E. Module → channel/property updates
 
-`velbusaio/module_handlers.py`, `Module.on_message`:
+`velbusaio/module_handlers/dispatch.py`, `Module.on_message`:
 
 1. Compute the sub-address channel offset for the message.
 2. Look up `type(message)` in `_message_handlers` (built by
@@ -136,12 +136,12 @@ flowchart LR
 
 ## Key references
 
-| Topic               | Location                                                                           |
-| ------------------- | ---------------------------------------------------------------------------------- |
-| Framing             | `velbusaio/protocol.py` — `buffer_updated`, `data_received`, `_process_message`    |
-| Parse               | `velbusaio/raw_message.py` — `create`, `_parse`                                    |
-| Controller hand-off | `velbusaio/controller.py` — `_on_message_received`                                 |
-| Dispatch            | `velbusaio/handler.py` — `handle`                                                  |
-| Module update       | `velbusaio/module_handlers.py` — `on_message`, `_build_message_handlers`           |
-| Channel update      | `velbusaio/baseItem.py` — `update`                                                 |
-| Registry            | `velbusaio/command_registry.py` — `CommandRegistry`, `commandRegistry`, `register` |
+| Topic               | Location                                                                                               |
+| ------------------- | ------------------------------------------------------------------------------------------------------ |
+| Framing             | `velbusaio/protocol.py` — `buffer_updated`, `data_received`, `_process_message`                        |
+| Parse               | `velbusaio/raw_message.py` — `create`, `_parse`                                                        |
+| Controller hand-off | `velbusaio/controller.py` — `_on_message_received`                                                     |
+| Dispatch            | `velbusaio/handler.py` — `handle`                                                                      |
+| Module update       | `velbusaio/module_handlers/` — `on_message` (`dispatch.py`), `_build_message_handlers` (`__init__.py`) |
+| Channel update      | `velbusaio/baseItem.py` — `update`                                                                     |
+| Registry            | `velbusaio/command_registry.py` — `CommandRegistry`, `commandRegistry`, `register`                     |

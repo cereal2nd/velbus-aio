@@ -149,7 +149,7 @@ Represents one bus module (an address, its channels and its properties).
   specialization) from the module type; `initialize()` loads JSON specs from
   `module_spec/{type:02X}.json` + `global.json` and builds `_message_handlers`.
   Scanning and loading live in `module_scan.py`, message handlers in
-  `module_handlers.py`.
+  `module_handlers/`.
 - **Loading:** `load()` / `load_from_vlp()` populate channels, properties, name
   and channel names; `is_loaded()` reports completion.
 - **Runtime:** `on_message()` dispatches an incoming message to the right handler
@@ -195,7 +195,7 @@ for transmit.
 Abstract typed message: `populate` (bytes → fields), `data_to_binary`
 (fields → bytes) and priority / RTR helpers.
 
-### `DeclarativeMessage` — `velbusaio/message_fields.py`
+### `DeclarativeMessage` — `velbusaio/message_fields/`
 
 Field-driven `Message` base that auto-generates `populate` / `data_to_binary` via
 `__init_subclass__`.

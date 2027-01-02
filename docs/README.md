@@ -19,6 +19,7 @@ talks to a Velbus home-automation bus.
 flowchart LR
     bus([Velbus bus<br/>serial / TCP / TLS])
     proto[VelbusProtocol]
+    raw[RawBusBackend]
     ctrl[Velbus controller]
     handler[PacketHandler]
     reg[(CommandRegistry)]
@@ -27,14 +28,16 @@ flowchart LR
     app[Consumer<br/>e.g. Home Assistant]
 
     bus <--> proto
-    proto -- RawMessage --> ctrl
+    proto -- RawMessage --> raw
+    raw --> ctrl
     ctrl --> handler
     handler -- lookup --> reg
     handler -- on_message --> mod
     mod --> chan
     chan -- status callback --> app
     app -- send Message --> ctrl
-    ctrl --> proto
+    ctrl --> raw
+    raw --> proto
 ```
 
 The diagrams in this folder are written in [Mermaid](https://mermaid.js.org/) so

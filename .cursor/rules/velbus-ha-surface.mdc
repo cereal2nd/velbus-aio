@@ -1,6 +1,6 @@
 ---
 description: Velbus HA surface split — entities vs config page (bus messages vs EEPROM)
-globs: velbusaio/**/*.{py,json},skills/velbus-ha-surface/**/*,tests/**/*panel*
+globs: velbusaio/**/*.{py,json},.agents/skills/velbus-ha-surface/**/*,tests/**/*panel*
 alwaysApply: false
 ---
 
@@ -9,5 +9,5 @@ alwaysApply: false
 Ordinary bus messages may be Home Assistant entities; anything that writes module
 memory (EEPROM) belongs on the config page only, never both.
 
-Follow [skills/velbus-ha-surface/SKILL.md](../../skills/velbus-ha-surface/SKILL.md)
+Follow [.agents/skills/velbus-ha-surface/SKILL.md](../../.agents/skills/velbus-ha-surface/SKILL.md)
 when adding or reviewing anything exposed to Home Assistant.

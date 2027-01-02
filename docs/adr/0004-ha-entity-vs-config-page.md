@@ -1,6 +1,6 @@
-# 0005. Split Home Assistant entities and config page on memory writes
+# 0004. Split Home Assistant entities and config page on memory writes
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-07-27 (commit `67ccf7c`; recorded 2026-12-28)
 
 ## Context
@@ -22,4 +22,4 @@ advanced mode. A parameter has one write surface, never both.
   entry and frontend work.
 
 The working checklist is the
-[velbus-ha-surface](../../skills/velbus-ha-surface/SKILL.md) skill.
+[velbus-ha-surface](../../.agents/skills/velbus-ha-surface/SKILL.md) skill.

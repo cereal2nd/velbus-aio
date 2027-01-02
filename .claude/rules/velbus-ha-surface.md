@@ -1,7 +1,7 @@
 ---
 paths:
   - "velbusaio/**"
-  - "skills/velbus-ha-surface/**"
+  - ".agents/skills/velbus-ha-surface/**"
   - "tests/**"
 ---
 
@@ -10,5 +10,5 @@ paths:
 Ordinary bus messages may be Home Assistant entities; anything that writes module
 memory (EEPROM) belongs on the config page only, never both.
 
-Follow [skills/velbus-ha-surface/SKILL.md](../../skills/velbus-ha-surface/SKILL.md)
+Follow [.agents/skills/velbus-ha-surface/SKILL.md](../../.agents/skills/velbus-ha-surface/SKILL.md)
 when adding or reviewing anything exposed to Home Assistant.

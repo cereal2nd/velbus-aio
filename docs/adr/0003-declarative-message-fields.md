@@ -1,6 +1,6 @@
-# 0004. Declare message layouts as fields
+# 0003. Declare message layouts as fields
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-07-20 (commit `133de46`; recorded 2026-12-28)
 
 ## Context
