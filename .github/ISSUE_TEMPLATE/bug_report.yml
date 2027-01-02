@@ -1,0 +1,39 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happens
+      description: What you did, what you expected and what you saw instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: velbus-aio or Home Assistant version
+    validations:
+      required: true
+  - type: input
+    id: module
+    attributes:
+      label: Module type
+      placeholder: VMB4RYLD-20
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection
+      options:
+        - Serial / USB
+        - TCP
+        - TLS (Signum)
+        - Signum Manager
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Debug logs help. Remove access keys and tokens first.
+      render: text

@@ -18,10 +18,17 @@ classDiagram
         -_modules
         -_submodules
     }
+    class VelbusBusBackend {
+        <<Protocol>>
+        +connect()
+        +start()
+        +scan()
+        +send(Message)
+    }
     class VelbusProtocol {
         +data_received()
         +buffer_updated()
-        +send_message()
+        +write_message()
         +connection_made()
         +connection_lost()
     }
@@ -30,7 +37,7 @@ classDiagram
         +scan()
     }
     class CommandRegistry {
-        +register()
+        +register_module_commands()
         +has_command()
         +get_command()
     }
@@ -53,7 +60,10 @@ classDiagram
         +data_to_binary()
     }
 
-    Velbus "1" o-- "1" VelbusProtocol
+    Velbus "1" o-- "1" VelbusBusBackend
+    VelbusBusBackend <|.. RawBusBackend
+    VelbusBusBackend <|.. ManagerBackend
+    RawBusBackend "1" o-- "1" VelbusProtocol
     Velbus "1" o-- "1" PacketHandler
     Velbus "1" o-- "*" Module
     PacketHandler ..> CommandRegistry : lookup
@@ -71,18 +81,16 @@ classDiagram
 
 ### `Velbus` — `velbusaio/controller.py`
 
-The public entry point / controller. Owns the transport, the packet handler and
+The public entry point / controller. Owns the bus backend, the packet handler and
 the module map, and is what consumers instantiate.
 
-- **Owns:** a `VelbusProtocol`, a `PacketHandler`, `_modules` (address → `Module`)
-  and `_submodules`.
+- **Owns:** a `VelbusBusBackend`, a `PacketHandler`, `_modules` (address →
+  `Module`) and `_submodules`.
 - **Key methods:** `connect`, `start`, `scan`, `send`, `add_module`,
   `add_submodules`, `get_module`, `get_channels`, `sync_clock`, plus callback
   registration.
-- **Connect:** opens a TCP/TLS connection with `asyncio.create_connection` or a
-  serial connection with `serialx.create_serial_connection` (38400 baud).
-  DSN forms include `tcp://host:port`, `tls://host:port`, bare `host:port`, and
-  serial / `esphome://` URLs.
+- **Connect:** delegates to the backend chosen from the DSN: `manager://` uses
+  `ManagerBackend`, everything else `RawBusBackend`. See [bus.md](./bus.md).
 
 ### `ScheduledTask` — `velbusaio/controller.py`
 
@@ -90,16 +98,25 @@ Small helper for interval callbacks, used by `add_scheduled_task`.
 
 ## Transport / framing layer
 
+### `RawBusBackend` — `velbusaio/bus/raw/backend.py`
+
+Opens a TCP/TLS connection with `asyncio.create_connection` or a serial
+connection with `serialx.create_serial_connection` (38400 baud), owns the send
+queue and its paced writer task, and reconnects. DSN forms include
+`tcp://host:port`, `tls://host:port`, bare `host:port`, and serial /
+`esphome://` URLs.
+
+### `ManagerBackend` — `velbusaio/bus/manager/backend.py`
+
+Signum Manager REST/WebSocket backend; see [manager.md](./manager.md).
+
 ### `VelbusProtocol` — `velbusaio/protocol.py`
 
 `asyncio.BufferedProtocol` implementing the Velbus wire format. Handles both
 read paths (`get_buffer`/`buffer_updated` and `data_received`), frames bytes into
-`RawMessage`, and runs a background writer task that paces outbound messages.
-Also handles `connection_made` / `connection_lost`.
-
-> Note: the class docstring mentions a wrapping `VelbusConnection`, but no such
-> class exists — transport ownership and reconnect live on `Velbus` +
-> `VelbusProtocol`.
+`RawMessage`, and writes outbound frames with `write_message`. Also handles
+`connection_made` / `connection_lost`. Queueing, pacing and reconnect live in
+`RawBusBackend`.
 
 ### `VelbusDiscoveryProtocol` — `velbusaio/discovery.py`
 
@@ -116,10 +133,11 @@ scan and tracks progress with `_scan_delay_msec` / `_scan_complete`.
 
 ### `CommandRegistry` — `velbusaio/command_registry.py`
 
-Maps `(command_byte[, module_type]) → Message` class. Exposed as the singleton
+Maps `(command_byte, module_type) → Message` class. Exposed as the singleton
 `commandRegistry`. `MODULE_DIRECTORY` maps module type codes to names. The
-`register` decorator registers `Message` subclasses at import time, which is what
-makes `handle()`'s lookups succeed.
+`register` decorator catalogs `Message` subclasses by name at import time, and
+each module spec's `CommandToClass` binds command bytes to those names. See
+[message-registry.md](./message-registry.md).
 
 ## Module layer
 
@@ -130,6 +148,8 @@ Represents one bus module (an address, its channels and its properties).
 - **Construction:** `factory()` builds the right class (`Module` or a
   specialization) from the module type; `initialize()` loads JSON specs from
   `module_spec/{type:02X}.json` + `global.json` and builds `_message_handlers`.
+  Scanning and loading live in `module_scan.py`, message handlers in
+  `module_handlers/`.
 - **Loading:** `load()` / `load_from_vlp()` populate channels, properties, name
   and channel names; `is_loaded()` reports completion.
 - **Runtime:** `on_message()` dispatches an incoming message to the right handler
@@ -147,11 +167,12 @@ settings request, and a custom `on_message`.
 Shared base for channels and properties: name handling, optional writer,
 `update` and status-callback plumbing.
 
-### `Channel` — `velbusaio/channels.py`
+### `Channel` — `velbusaio/channels/`
 
 Abstract channel with name parts and a `_is_loaded` flag. Subclasses include
 `Blind`, `Button`, `ButtonCounter`, `Sensor`, `ThermostatChannel`, `Dimmer`,
-`Temperature`, `SensorNumber`, `Relay`, `EdgeLit`.
+`Temperature`, `SensorNumber`, `Relay`, the `EdgeLitFeedback*` classes and
+`LedPwmRgb` / `LedPwmRgbw`.
 
 ### `Property` — `velbusaio/properties.py`
 
@@ -174,14 +195,14 @@ for transmit.
 Abstract typed message: `populate` (bytes → fields), `data_to_binary`
 (fields → bytes) and priority / RTR helpers.
 
-### `DeclarativeMessage` — `velbusaio/message_fields.py`
+### `DeclarativeMessage` — `velbusaio/message_fields/`
 
 Field-driven `Message` base that auto-generates `populate` / `data_to_binary` via
 `__init_subclass__`.
 
 ### Concrete messages — `velbusaio/messages/*.py`
 
-One class per command, usually decorated with `@register(cmd[, module_types])`.
+One class per command, decorated with `@register()`.
 Scan-relevant ones: `ModuleTypeRequestMessage` (RTR probe),
 `ModuleTypeMessage` (`0xFF` reply), `ModuleSubTypeMessage`
 (`0xB0` / `0xA7` / `0xA6` sub-addresses).
