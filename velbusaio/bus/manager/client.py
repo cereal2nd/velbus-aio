@@ -129,6 +129,11 @@ class ManagerClient:
         )
         return cast("list[dict[str, Any]]", result)
 
+    async def get_thing(self, thing_id: str) -> dict[str, Any]:
+        """Return the description of a thing, including the units of its properties."""
+        result = await self._request("GET", f"/things/{quote(thing_id, safe='')}")
+        return cast("dict[str, Any]", result)
+
     async def invoke_action(
         self,
         thing_id: str,

@@ -177,6 +177,9 @@ class ButtonCounter(Button):
     This channel can act as a button and as a counter
     => standard     this is the calculated power value
     => is_counter   this is the numeric energy value
+
+    On the bus the values follow from pulses. Signum Manager reports the rate (W, m³/h
+    or L/h) and the total (kWh, m³ or L) instead.
     """
 
     _Unit: str | None = None
@@ -185,14 +188,12 @@ class ButtonCounter(Button):
     _delay: int | None = None
     _power: int | None = None
     _energy: float | None = None
+    _rate: float | None = None
+    _total: float | None = None
 
     def get_categories(self) -> list[str]:
         """Return the categories for this channel."""
-        if (
-            self._counter is not None
-            or self._power is not None
-            or self._energy is not None
-        ):
+        if self.is_counter_channel():
             return ["sensor"]
         return ["binary_sensor", "button"]
 
@@ -202,6 +203,7 @@ class ButtonCounter(Button):
             self._counter is not None
             or self._power is not None
             or self._energy is not None
+            or self._total is not None
         )
 
     def get_sensor_types(self) -> list[str]:
@@ -217,6 +219,8 @@ class ButtonCounter(Button):
     @property
     def energy(self) -> float | None:
         """Return the accumulated energy in kWh, or None if not yet received."""
+        if self._total is not None:
+            return self._total if self.is_electricity() else None
         if self._energy is not None:
             return round(self._energy / 1000, 3)
         if (
@@ -229,6 +233,8 @@ class ButtonCounter(Button):
 
     def get_counter_total(self) -> float | None:
         """Return the accumulated counter total in its native unit (kWh, m³ or L)."""
+        if self._total is not None:
+            return self._total
         if self._energy is not None:
             return round(self._energy / 1000, 3)
         if self._counter is not None and self._pulses:
@@ -260,6 +266,8 @@ class ButtonCounter(Button):
 
     def get_state(self) -> float:
         """Return the current state of the counter."""
+        if self._rate is not None:
+            return self._rate
         if self._energy is not None:
             return self._energy
         return self._rate_from_pulse_interval()
@@ -289,6 +297,8 @@ class ButtonCounter(Button):
         _power; returning the accumulated counter here would duplicate the
         energy property.
         """
+        if self._rate is not None:
+            return int(self._rate)
         if self._power is not None:
             return self._power
         return int(self._rate_from_pulse_interval())
@@ -299,11 +309,14 @@ class ButtonCounter(Button):
 
     def is_water(self) -> bool:
         """Return if this channel is a water channel."""
-        return bool(self._counter and self._Unit == VOLUME_LITERS_HOUR)
+        return self._has_counted() and self._Unit == VOLUME_LITERS_HOUR
 
     def is_gas(self) -> bool:
         """Return if this channel is a gas channel."""
-        return bool(self._counter and self._Unit == VOLUME_CUBIC_METER_HOUR)
+        return self._has_counted() and self._Unit == VOLUME_CUBIC_METER_HOUR
+
+    def _has_counted(self) -> bool:
+        return self._total is not None or bool(self._counter)
 
     def is_electricity(self) -> bool:
         """Return if this channel is an electricity channel."""

@@ -202,6 +202,7 @@ Base URL pattern:
 | ------------------------------------------- | -------------------------------------------------- | -------------------------------------- |
 | `get_gateways()`                            | `GET /gateways`                                    | Pick gateway at connect                |
 | `get_actors(gateway_id)`                    | `GET /gateways/{id}/actors?includeProperties=true` | Installation snapshot                  |
+| `get_thing(thing_id)`                       | `GET /things/{id}`                                 | Units of counters                      |
 | `invoke_action(thing_id, name, inputs)`     | `POST /things/{id}/actions/{name}`                 | Relays, dimmers, covers, thermostat, … |
 | `set_property(thing_id, prop, value)`       | `PUT /things/{id}/properties/{prop}`               | LED state                              |
 | `get_running_actions(thing_id)`             | `GET /things/{id}/actions`                         | Wait for Quickupdate to finish         |
@@ -234,15 +235,21 @@ For each actor with `type == "velbusmodule"`:
 4. **Thing IDs** — `actor["id"]` → `_module_things[address]`; each channel’s
    `id` → `_channel_things[(address, channel_num)]` and reverse
    `_thing_channels[thing_id]`.
-5. **Channel numbers** — `remap_channel_number(module_type, channelId)` (table
-   `CHANNEL_REMAPS` is empty by default; extend per type when Signum IDs differ
-   from the Velbus spec).
+5. **Channel numbers** — `find_signum_channel` looks up the velbusaio channel.
+   `CHANNEL_REMAPS` corrects the numbers per type: the temperature sensor and
+   thermostat outputs of VMBGP- and VMBGPO-type panels are one higher in the Velbus
+   spec. Some modules number their push buttons and their other channels both from 1
+   (VMB1RY and VMB4RY relays, VMB1TS sensor), so a Signum `Pushbutton` only matches a
+   button.
 6. **Channel load** — `Module.load_from_manager(channels)` builds default channels,
    applies Signum channel names, marks channels loaded (no EEPROM walk).
 7. **Initial state** — channel `properties` → `map_properties_to_update` →
    `module._update_channel`; module-level properties → `map_module_properties` →
    `_update_property`. Dimmer `Brightness` seeds
    `ManagerCommandTranslator._last_brightness` for `RestoreDimmerMessage`.
+8. **Counters** — the snapshot has no units, so `get_thing` reads them for each
+   counter with `CounterEnabled`. This happens last, because it takes a request per
+   counter. Without a known unit (kWh, Wh, m³ or l) a counter stays a normal input.
 
 Addresses present locally but missing from the snapshot are pruned.
 
@@ -283,11 +290,18 @@ action instead).
 | `SetDimmerMessage` / `SetDimmerMessage2`          | `Brightness` (+ optional `DimmerSpeed`; direct `0–100%` from `Dimmer` or scaled from raw bus messages) |
 | `RestoreDimmerMessage`                            | `Brightness` at last non-zero level (default 100)                                                      |
 | Cover up/down/off/position                        | `Open` / `Close` / `Stop` / `Position`                                                                 |
+| Forced on/off, inhibit and their cancels          | `ForcedOn` / `ForcedOff` / `Inhibit` with `DurationDelay`, `Cancel…`                                   |
 | LED messages                                      | `PUT` property `Led` (`On`, `Off`, `Slow`, `Fast`, `VeryFast`)                                         |
-| `SetTemperatureMessage`                           | `CurrentTemperature`                                                                                   |
-| Thermostat mode switches                          | `SwitchToComfortMode`, etc.                                                                            |
-| `TempSetHeatingMessage` / `TempSetCoolingMessage` | `HeatingMode` / `CoolingMode`                                                                          |
-| `SelectProgramMessage`                            | module action `SelectProgram`                                                                          |
+| `SetTemperatureMessage`                           | `CurrentTemperature` on the temperature sensor, in steps of 0.5 degrees                                |
+| Thermostat mode switches                          | `SwitchToComfortMode`, etc. on the temperature sensor                                                  |
+| `TempSetHeatingMessage` / `TempSetCoolingMessage` | `HeatingMode` / `CoolingMode` on the temperature sensor                                                |
+| `SelectProgramMessage`                            | module action `SelectProgram` with `ActiveProgram` `None`, `Program1`, `Program2` or `Program3`        |
+
+The Manager answers `201` to an action with a missing or invalid input too, and then
+drops it. `FakeManager.dropped` in the tests shows such calls.
+
+The forced actions are named after the bus commands. For blinds these are crossed:
+`ForcedOff` forces up and `ForcedOn` forces down.
 
 Unknown message types are logged at debug and dropped.
 
@@ -308,7 +322,24 @@ the internal keys `Module._update_channel` expects, for example:
 | `Pressed` / `Released` / `LongPressed`                | button `closed`, `on`, `long`                                                            |
 | `Led`                                                 | `led_state`                                                                              |
 | `Temperature`, `TargetTemperature`, `TemperatureMode` | climate fields                                                                           |
-| Counters, sensor values                               | `counter`, `pulses`, `cur`, etc.                                                         |
+| `LedPwmColor`                                         | `red`, `green`, `blue`, `white`, `brightness`, `is_on`                                   |
+| Sensor values                                         | `cur`                                                                                    |
+
+`map_counter_properties` turns `ActualCounter` and `TotalCounter` into the `rate` and
+`total` of a `ButtonCounter`. The Manager has already converted the pulses.
+
+`map_override_properties` handles forced and inhibit. Modules use different properties
+for the same state, and each message carries only one of them, so the backend keeps the
+last value of each:
+
+| State              | Relays and dimmers                 | Blinds                                |
+| ------------------ | ---------------------------------- | ------------------------------------- |
+| Inhibited          | `Inhibit`                          | `Inhibit`, `InhibitUp`, `InhibitDown` |
+| Forced on, or up   | `Forced`, `ForcedUp`               | `ForcedUp`                            |
+| Forced off or down | `Disabled`, `Locked`, `ForcedDown` | `ForcedDown`                          |
+
+The Manager does not report this state for VMB4RY, VMBGP1-20, VMBGP2-20, VMBGP4-20 and
+VMBGP4PIR-20. There it follows the commands that velbusaio sends.
 
 `map_module_properties` handles module-level keys such as `LightSensorValue` and
 `Program`.
@@ -333,6 +364,7 @@ Limitations of Manager mode: no EEPROM configuration UI path, emulated dimmer re
 | ------------------- | ----------------------------------- | -------------------------------------------------------------------------------- |
 | `FakeManager`       | `tests/bus/manager/fake_manager.py` | In-process aiohttp server mimicking v2 routes + WS broadcast                     |
 | `installation.json` | `tests/bus/manager/`                | Static gateway/module/channel fixture                                            |
+| `House`             | `tests/bus/manager/house.py`        | Modules in the shape of a real Manager response, with a connected controller     |
 | Unit tests          | `tests/bus/manager/test_*.py`       | Client, backend, commands, mapping, parity                                       |
 | `manager_parity.py` | `scripts/manager_parity.py`         | Compare entity unique-id keys between `tls://` and `manager://` on live hardware |
 
@@ -347,4 +379,4 @@ pytest tests/bus/manager/
 - **New module types** — ensure `moduleType` strings resolve in `manager_module_type_to_code`; add overrides in `mapping._TYPE_NAME_OVERRIDES` if Signum naming diverges.
 - **Channel ID mismatches** — populate `CHANNEL_REMAPS[module_type_code][signum_id] = velbus_channel`.
 - **New Signum properties** — extend `map_properties_to_update` or `map_module_properties`.
-- **New outbound Velbus commands** — implement `command_effect()` on the message, map the effect in `bus/manager/effects.py` and cover it in `tests/bus/manager/test_commands.py`.
+- **New outbound Velbus commands** — implement `command_effect()` on the message, map the effect in `bus/manager/effects.py`, add the action with its inputs to `FakeManager` and cover it in `tests/bus/manager/test_commands.py`.

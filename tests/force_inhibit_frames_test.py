@@ -447,19 +447,6 @@ async def test_silent_module_is_assumed_to_obey(module_type: int, tmp_path) -> N
 
 
 @pytest.mark.asyncio
-async def test_command_dropped_by_manager_is_not_assumed_to_work(
-    tmp_path, monkeypatch
-) -> None:
-    """The Manager transport does not translate these commands."""
-    bus = await Bus.with_module(VMB4RY, str(tmp_path))
-    monkeypatch.setattr(bus.module, "manager_transport_active", lambda: True)
-
-    await bus.overrides(1)["forced_on"].set_value(True)
-
-    assert bus.state(1) == NORMAL
-
-
-@pytest.mark.asyncio
 async def test_vmb4ry_skips_weaker_overrides(tmp_path) -> None:
     """Forced on is skipped while forced off, inhibit while forced on or off."""
     bus = await Bus.with_module(VMB4RY, str(tmp_path))

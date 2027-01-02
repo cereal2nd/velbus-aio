@@ -5,9 +5,15 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from velbusaio.bus.manager import channel_remap
-from velbusaio.channels import ButtonCounter, Channel, Dimmer
+from velbusaio.channels import Blind, Channel, Dimmer, ForceInhibitSupport
 from velbusaio.channels.dimmer import normalize_brightness_percent
 from velbusaio.command_registry import MODULE_DIRECTORY
+from velbusaio.const import (
+    ENERGY_KILO_WATT_HOUR,
+    VOLUME_CUBIC_METER_HOUR,
+    VOLUME_LITERS_HOUR,
+)
+from velbusaio.messages.module_status import PROGRAM_SELECTION
 
 if TYPE_CHECKING:
     from velbusaio.module import Module
@@ -53,6 +59,35 @@ _TEMPERATURE_MODE_BYTE: dict[int, str] = {
     0x90: "night",
     0xA0: "day",
     0xC0: "comfort",
+}
+
+
+# Signum names of the programs, in the order of PROGRAM_SELECTION
+PROGRAMS = ("None", "Program1", "Program2", "Program3")
+
+# Unit of TotalCounter -> counter unit, and what to divide by to get kWh, m³ or L.
+# Other counters, such as wind speed in m/s, have no sensor.
+_COUNTER_UNITS: dict[str, tuple[str, int]] = {
+    "kWh": (ENERGY_KILO_WATT_HOUR, 1),
+    "Wh": (ENERGY_KILO_WATT_HOUR, 1000),
+    "m³": (VOLUME_CUBIC_METER_HOUR, 1),
+    "l": (VOLUME_LITERS_HOUR, 1),
+}
+
+# Clears a ButtonCounter whose input does not count, or not in one of these units
+NO_COUNTER: dict[str, Any] = {"total": None, "rate": None, "Unit": None}
+
+# Properties that stand for an override; which ones are used differs per module.
+_OVERRIDE_PROPERTIES = {
+    "inhibit": ("Inhibit", "InhibitUp", "InhibitDown"),
+    "forced_on": ("Forced", "ForcedUp"),
+    "forced_off": ("Disabled", "Locked", "ForcedDown"),
+}
+# A locked blind is not forced down.
+_BLIND_OVERRIDE_PROPERTIES = {
+    "inhibit": ("Inhibit", "InhibitUp", "InhibitDown"),
+    "forced_on": ("ForcedUp",),
+    "forced_off": ("ForcedDown",),
 }
 
 
@@ -139,22 +174,59 @@ def _map_temperature_properties(
         updates["thermostat"] = True
 
 
-def _map_counter_and_sensor_properties(
-    properties: dict[str, Any], updates: dict[str, Any], channel: Channel
-) -> None:
-    """Map Signum counter and generic sensor properties."""
-    if "TotalCounter" in properties:
-        updates["counter"] = properties["TotalCounter"]
-    if "ActualCounter" in properties:
-        updates["pulses"] = properties["ActualCounter"]
+def _map_sensor_properties(properties: dict[str, Any], updates: dict[str, Any]) -> None:
+    """Map Signum generic sensor properties."""
     sensor_value = _signum_property(properties, "SensorValue")
     measured_value = _signum_property(properties, "MeasuredSensorValue")
     if sensor_value is not None:
         updates["cur"] = _as_float(sensor_value)
     elif measured_value is not None:
         updates["cur"] = _as_float(measured_value)
-    if "Unit" in properties and isinstance(channel, ButtonCounter):
-        updates["Unit"] = properties["Unit"]
+
+
+def map_counter_properties(
+    properties: dict[str, Any], unit: str | None
+) -> dict[str, Any]:
+    """Translate the properties of a counter.
+
+    ``unit`` is the unit of its ``TotalCounter``, or None when it is not in use. The
+    Manager has already converted the pulses, so the values only need their unit.
+    """
+    if unit not in _COUNTER_UNITS:
+        return {}
+    counter_unit, divisor = _COUNTER_UNITS[unit]
+    updates: dict[str, Any] = {}
+    if "TotalCounter" in properties:
+        updates["total"] = round(_as_float(properties["TotalCounter"]) / divisor, 3)
+    if "ActualCounter" in properties:
+        updates["rate"] = _as_float(properties["ActualCounter"])
+    if updates:
+        updates["Unit"] = counter_unit
+    return updates
+
+
+def map_override_properties(
+    channel: ForceInhibitSupport, known: dict[str, bool], properties: dict[str, Any]
+) -> dict[str, bool]:
+    """Translate the forced and inhibit properties of an output.
+
+    Live messages carry one property, while several can stand for the same override.
+    ``known`` remembers the last value of each of them for this channel.
+    """
+    names_by_override = (
+        _BLIND_OVERRIDE_PROPERTIES
+        if isinstance(channel, Blind)
+        else _OVERRIDE_PROPERTIES
+    )
+    updates: dict[str, bool] = {}
+    for override, names in names_by_override.items():
+        reported = {
+            name: bool(properties[name]) for name in names if name in properties
+        }
+        if reported:
+            known.update(reported)
+            updates[override] = any(known.get(name, False) for name in names)
+    return updates
 
 
 def map_properties_to_update(
@@ -187,7 +259,7 @@ def map_properties_to_update(
         elif isinstance(led, bool):
             updates["led_state"] = "on" if led else "off"
     _map_temperature_properties(properties, updates)
-    _map_counter_and_sensor_properties(properties, updates, channel)
+    _map_sensor_properties(properties, updates)
     if "EdgeColorFeedback" in properties:
         updates.update(_edge_color_state(properties["EdgeColorFeedback"]))
     if "LedPwmColor" in properties:
@@ -198,19 +270,14 @@ def map_properties_to_update(
 def _led_pwm_color_state(value: Any) -> dict[str, Any]:
     if not isinstance(value, dict):
         return {}
-    key_map = {
-        "Red": "red",
-        "Green": "green",
-        "Blue": "blue",
-        "White": "white",
-        "Brightness": "brightness",
-    }
     out: dict[str, Any] = {}
-    for signum_key, local_key in key_map.items():
-        if signum_key in value:
-            out[local_key] = int(value[signum_key])
-    if "On" in value:
-        out["is_on"] = bool(value["On"])
+    for key in ("red", "green", "blue", "white", "brightness"):
+        component = _signum_property(value, key)
+        if component is not None:
+            out[key] = int(component)
+    is_on = _signum_property(value, "on")
+    if is_on is not None:
+        out["is_on"] = bool(is_on)
     elif out:
         rgb_max = max(out.get("red", 0), out.get("green", 0), out.get("blue", 0))
         out["is_on"] = rgb_max > 0 or out.get("white", 0) > 0
@@ -284,11 +351,10 @@ def map_module_properties(module: Module, properties: dict[str, Any]) -> dict[st
     light_value = _signum_property(properties, "LightSensorValue")
     if light_value is not None:
         updates["light_value"] = {"cur": float(light_value)}
-    if "Program" in properties:
-        prog = properties["Program"]
-        if isinstance(prog, str):
-            updates["selected_program"] = {"selected_program_str": prog}
-        else:
-            updates["selected_program"] = {"selected_program": int(prog)}
+    program = properties.get("Program")
+    if program in PROGRAMS:
+        updates["selected_program"] = {
+            "selected_program_str": PROGRAM_SELECTION[PROGRAMS.index(program)]
+        }
     _map_psu_module_properties(properties, updates)
     return updates

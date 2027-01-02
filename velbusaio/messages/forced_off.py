@@ -14,6 +14,7 @@ class ForcedOff(TimedOverrideCommandMessage):
     """Forced Off message."""
 
     _command_code = COMMAND_CODE
+    _override = "forced_off"
 
 
 @register(COMMAND_CODE)

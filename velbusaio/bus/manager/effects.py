@@ -5,7 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from velbusaio.bus.manager.mapping import PROGRAMS
 from velbusaio.channels.dimmer import Dimmer
+from velbusaio.channels.temperature import Temperature
 from velbusaio.command_effects import (
     CommandEffect,
     CoverMove,
@@ -18,6 +20,7 @@ from velbusaio.command_effects import (
     SetEdgeColorProperty,
     SetLed,
     SetLedPwmColor,
+    SetOverride,
     SetRelay,
     TempSetHvac,
     ThermostatSetMode,
@@ -42,12 +45,20 @@ _THERMOSTAT_ACTION = {
     "day": "SwitchToDayMode",
     "night": "SwitchToNightMode",
     "safe": "SwitchToSafeMode",
+    "heating": "HeatingMode",
+    "cooling": "CoolingMode",
 }
 
 _COVER_ACTION = {
     "open": "Open",
     "close": "Close",
     "stop": "Stop",
+}
+
+_OVERRIDE_ACTION = {
+    "forced_on": "ForcedOn",
+    "forced_off": "ForcedOff",
+    "inhibit": "Inhibit",
 }
 
 
@@ -88,6 +99,35 @@ async def _invoke_channel(
     if thing_id is None:
         return
     await ctx.client.invoke_action(thing_id, action, inputs or {})
+
+
+async def _invoke_override(
+    ctx: ManagerSendContext, address: int, effect: SetOverride
+) -> None:
+    """Invoke a forced or inhibit action, or its cancel, on an output channel."""
+    action = _OVERRIDE_ACTION[effect.command]
+    inputs: dict[str, object] = {}
+    if effect.duration is None:
+        action = f"Cancel{action}"
+    else:
+        inputs["DurationDelay"] = effect.duration
+    await _invoke_channel(ctx, address, effect.channel, action, inputs)
+
+
+async def _invoke_thermostat(
+    ctx: ManagerSendContext,
+    address: int,
+    action: str,
+    inputs: dict[str, object] | None = None,
+) -> None:
+    """Invoke an action on the temperature sensor of a module."""
+    module = ctx.controller.get_module(address)
+    if module is None:
+        return
+    for number, channel in module.get_channels().items():
+        if isinstance(channel, Temperature):
+            await _invoke_channel(ctx, address, number, action, inputs)
+            return
 
 
 async def apply_command_effect(
@@ -148,6 +188,10 @@ async def apply_command_effect(
         )
         return
 
+    if isinstance(effect, SetOverride):
+        await _invoke_override(ctx, address, effect)
+        return
+
     if isinstance(effect, SetLed):
         thing_id = ctx.thing_id_for(address, effect.channel)
         if thing_id is None:
@@ -174,23 +218,18 @@ async def apply_command_effect(
         return
 
     if isinstance(effect, SetCurrentTemperature):
-        await _invoke_channel(
+        # The Manager drops other values than floats in steps of half a degree, without
+        # an error.
+        await _invoke_thermostat(
             ctx,
             address,
-            1,
             "CurrentTemperature",
-            {"Temperature": effect.temperature},
+            {"Temperature": round(effect.temperature * 2) / 2},
         )
         return
 
-    if isinstance(effect, ThermostatSetMode):
-        action = _THERMOSTAT_ACTION[effect.mode]
-        await _invoke_channel(ctx, address, 1, action)
-        return
-
-    if isinstance(effect, TempSetHvac):
-        action = "HeatingMode" if effect.mode == "heating" else "CoolingMode"
-        await _invoke_channel(ctx, address, 1, action)
+    if isinstance(effect, ThermostatSetMode | TempSetHvac):
+        await _invoke_thermostat(ctx, address, _THERMOSTAT_ACTION[effect.mode])
         return
 
     if isinstance(effect, SelectProgram):
@@ -198,6 +237,6 @@ async def apply_command_effect(
         if thing_id is None:
             return
         await ctx.client.invoke_action(
-            thing_id, "SelectProgram", {"Program": int(effect.program)}
+            thing_id, "SelectProgram", {"ActiveProgram": PROGRAMS[effect.program]}
         )
         return

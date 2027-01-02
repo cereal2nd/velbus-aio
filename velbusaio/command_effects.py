@@ -9,6 +9,7 @@ LedMode = Literal["on", "off", "slow", "fast", "very_fast"]
 ThermostatMode = Literal["comfort", "day", "night", "safe"]
 CoverMotion = Literal["open", "close", "stop"]
 HvacMode = Literal["heating", "cooling"]
+OverrideCommand = Literal["forced_on", "forced_off", "inhibit"]
 
 
 def first_channel(channels: object) -> int | None:
@@ -79,6 +80,19 @@ class CoverPosition:
 
 
 @dataclass(frozen=True)
+class SetOverride:
+    """Start or cancel a forced or inhibit command on an output channel.
+
+    ``command`` is the name of the bus command. For blinds, ``forced_off`` forces up
+    and ``forced_on`` forces down.
+    """
+
+    channel: int
+    command: OverrideCommand
+    duration: int | None  # in seconds, 0xFFFFFF is permanent, None cancels
+
+
+@dataclass(frozen=True)
 class SetLed:
     """Set button LED indication on a channel."""
 
@@ -138,6 +152,7 @@ CommandEffect = (
     | RestoreBrightness
     | CoverMove
     | CoverPosition
+    | SetOverride
     | SetLed
     | SetCurrentTemperature
     | ThermostatSetMode

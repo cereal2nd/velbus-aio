@@ -14,6 +14,7 @@ class CancelInhibit(OverrideCommandMessage):
     """Cancel Inhibit message."""
 
     _command_code = COMMAND_CODE
+    _override = "inhibit"
 
 
 @register(COMMAND_CODE)

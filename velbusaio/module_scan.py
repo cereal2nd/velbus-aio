@@ -13,7 +13,7 @@ import anyio
 from velbusaio import channels as channels_module, properties as properties_module
 from velbusaio.bus.manager.channel_slots import (
     detect_led_pwm_mode_from_signum,
-    resolve_signum_channel_slot,
+    find_signum_channel,
 )
 from velbusaio.channels import ButtonCounter, Channel, Dimmer
 from velbusaio.channels.edgelit import build_feedback_channels
@@ -141,11 +141,8 @@ class ModuleScanMixin(ModuleMixinState):
             mode = detect_led_pwm_mode_from_signum(signum_channels)
             await apply_led_pwm_layout(self, mode)
         for ch_data in signum_channels:
-            chan_num = resolve_signum_channel_slot(self.get_type(), ch_data)
-            if chan_num is None:
-                continue
-            target = self._led_pwm_items.get(chan_num) or self._channels.get(chan_num)
-            if target is None:
+            match = find_signum_channel(self, ch_data)
+            if match is None or (target := match[1]) is None:
                 continue
             name = ch_data.get("name")
             if isinstance(name, str) and name:

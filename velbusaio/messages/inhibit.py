@@ -14,6 +14,7 @@ class Inhibit(TimedOverrideCommandMessage):
     """Inhibit message."""
 
     _command_code = COMMAND_CODE
+    _override = "inhibit"
 
 
 @register(COMMAND_CODE)

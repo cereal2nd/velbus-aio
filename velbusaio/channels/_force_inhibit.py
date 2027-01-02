@@ -91,8 +91,7 @@ class ForceInhibitSupport:
         if isinstance(msg, TimedOverrideCommandMessage):
             msg.delay_time = PERMANENT
         await self._writer(msg)
-        if not self._module.manager_transport_active():
-            await self._module.handle_override_command(msg)
+        await self._module.handle_override_command(msg)
 
     def assumed_override(self, message: OverrideCommandMessage) -> dict[str, bool]:
         """Return what a command changes if the module never reports overrides.

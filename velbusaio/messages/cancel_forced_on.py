@@ -14,6 +14,7 @@ class CancelForcedOn(OverrideCommandMessage):
     """Cancel Forced On message."""
 
     _command_code = COMMAND_CODE
+    _override = "forced_on"
 
 
 @register(COMMAND_CODE)
