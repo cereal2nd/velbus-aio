@@ -33,7 +33,7 @@ async def _writer(msg) -> None:
 async def _make_module(module_type: int) -> Module:
     module = Module(ADDRESS, module_type)
     await module.initialize(_writer, _Controller())
-    await module._load_default_channels()  # noqa: SLF001
+    await module._load_default_channels()
     return module
 
 
@@ -109,7 +109,7 @@ async def test_status_sets_and_clears_flags(module_type, count, caplog):
 async def test_status_updates_selected_program(module_type):
     """The program selection is taken from the last data byte."""
     module = await _make_module(module_type)
-    await module._load_properties()  # noqa: SLF001
+    await module._load_properties()
 
     await module.on_message(_status(0, 0, 0, 0, 0, 0, 0x02))
 

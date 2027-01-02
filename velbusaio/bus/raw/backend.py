@@ -129,7 +129,7 @@ class RawBusBackend:
         """Handle protocol disconnect from the transport thread."""
         self._is_connected = False
         self._connected_event.clear()
-        task = asyncio.ensure_future(self.controller.notify_connection_state(False))
+        task = asyncio.create_task(self.controller.notify_connection_state(False))
         self.controller.add_background_task(task)
 
     def _protocol_factory(self) -> VelbusProtocol:
@@ -296,7 +296,7 @@ class RawBusBackend:
         if not ctrl.auto_reconnect_enabled or ctrl.closing:
             return
         ctrl.log.debug("Reconnecting to transport")
-        task = asyncio.ensure_future(self._reconnect_loop())
+        task = asyncio.create_task(self._reconnect_loop())
         ctrl.add_background_task(task)
 
     async def _reconnect_loop(self) -> None:

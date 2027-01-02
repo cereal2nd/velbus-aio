@@ -23,7 +23,9 @@ class TestVelbusProtocolInit:
         """Test protocol initialization with disconnect callback."""
         msg_callback = AsyncMock()
         disconnect_callback = Mock()
-        protocol = VelbusProtocol(msg_callback, on_disconnect_callback=disconnect_callback)
+        protocol = VelbusProtocol(
+            msg_callback, on_disconnect_callback=disconnect_callback
+        )
 
         assert protocol._message_received_callback == msg_callback
         assert protocol._on_disconnect_callback == disconnect_callback

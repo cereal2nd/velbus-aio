@@ -6,10 +6,9 @@ import logging
 import pytest
 
 from velbusaio.controller import Velbus
-from velbusaio.module import Module, VmbDali, _coerce_cached_sub_address
 from velbusaio.messages.module_type_request import ModuleTypeRequestMessage
+from velbusaio.module import Module, VmbDali, _coerce_cached_sub_address
 from velbusaio.vlp_reader import parse_vlp_sub_address_map
-
 
 VMBDALI = 0x45
 

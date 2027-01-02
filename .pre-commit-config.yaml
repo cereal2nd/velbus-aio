@@ -3,11 +3,11 @@ repos:
     rev: v0.15.22
     hooks:
       - id: ruff-check
-        files: ^velbusaio/.+\.py?$
+        files: ^(velbusaio|tests|scripts)/.+\.py$
         args:
           - --fix
       - id: ruff-format
-        files: ^velbusaio/.+\.py?$
+        files: ^(velbusaio|tests|scripts)/.+\.py$
   - repo: https://github.com/asottile/pyupgrade
     rev: v3.21.2
     hooks:
@@ -19,31 +19,6 @@ repos:
       - id: codespell
         args:
           - --quiet-level=2
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v1.19.1
-    hooks:
-      - id: mypy
-        additional_dependencies:
-          - aiohttp
-          - serialx
-          - anyio
-          - beautifulsoup4
-          - lxml
-        args: [--config-file=mypy.ini, velbusaio]
-        pass_filenames: false
-        files: ^velbusaio/.+\.py$
-  - repo: https://github.com/PyCQA/flake8
-    rev: 7.3.0
-    hooks:
-      - id: flake8
-        additional_dependencies:
-          - pycodestyle
-          - pyflakes
-          - flake8-docstrings
-          - pydocstyle
-          - flake8-comprehensions
-          - flake8-noqa
-          - mccabe
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
@@ -77,6 +52,13 @@ repos:
           - --keep-updates
   - repo: local
     hooks:
+      - id: mypy
+        name: mypy
+        entry: uv run mypy
+        language: system
+        args: [--config-file=mypy.ini, velbusaio]
+        pass_filenames: false
+        files: ^velbusaio/.+\.py$
       - id: pytest
         name: pytest
         entry: pytest -p no:pytest_homeassistant -p no:respx tests

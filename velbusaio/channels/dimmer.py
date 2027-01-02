@@ -115,13 +115,13 @@ class Dimmer(ForceInhibitSupport, Channel):
         """Convert a raw bus dim value to a 0..100 integer percentage."""
         if self.logarithmic:
             return dali_raw_to_percent(raw)
-        return int(raw * 100 / self.slider_scale)
+        return round(raw * 100 / self.slider_scale)
 
     def percent_to_raw(self, percent: float) -> int:
         """Convert a 0..100 percentage to a raw bus dim value."""
         if self.logarithmic:
             return dali_percent_to_raw(percent)
-        return int(percent * self.slider_scale / 100)
+        return round(percent * self.slider_scale / 100)
 
     def get_dimmer_state(self) -> int:
         """Return the dimmer state as a 0..100 integer percentage."""

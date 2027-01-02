@@ -74,10 +74,8 @@ class SetEdgeColorMessage(DeclarativeMessage):
 
     def data_to_binary(self) -> bytes:
         """:return: bytes"""
-        if self.turn_off:
-            return bytes([COMMAND_CODE, 0x00, 0x00, 0x00])
-
-        byte_2 = 0x80
+        turning_light_off = bool(self.turn_off)
+        byte_2 = 0x00 if turning_light_off else 0x80
         if self.apply_background_color:
             byte_2 |= 0x01
         if self.apply_continuous_feedback_color:
@@ -101,9 +99,12 @@ class SetEdgeColorMessage(DeclarativeMessage):
         elif self.apply_to_page is not None:
             byte_3 |= _PAGE_TO_NIBBLE.get(int(self.apply_to_page), 0x00)
 
-        byte_4 = 0x20 | (self.color_idx & 0x1F)
-        if self.background_blinking:
-            byte_4 |= 0x80
+        if turning_light_off:
+            byte_4 = 0x00
+        else:
+            byte_4 = 0x20 | (self.color_idx & 0x1F)
+            if self.background_blinking:
+                byte_4 |= 0x80
         return bytes([COMMAND_CODE, byte_2, byte_3, byte_4])
 
 

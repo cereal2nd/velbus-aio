@@ -5,13 +5,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from fake_manager import FakeManager
 import pytest_asyncio
 
-from fake_manager import FakeManager
-
-_INSTALLATION = json.loads(
-    (Path(__file__).with_name("installation.json")).read_text()
-)
+_INSTALLATION = json.loads((Path(__file__).with_name("installation.json")).read_text())
 
 
 @pytest_asyncio.fixture

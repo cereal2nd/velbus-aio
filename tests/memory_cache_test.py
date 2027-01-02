@@ -35,7 +35,7 @@ class TestModuleMemoryCache:
     @pytest.mark.asyncio
     async def test_get_channel_actions_loads_from_bus(self, tmp_path):
         """Action tables load on demand when get_channel_actions is called."""
-        store = dict.fromkeys(range(0x0000, 0x0100), 0xFF)
+        store = dict.fromkeys(range(0x0100), 0xFF)
         writer = AsyncMock()
         backend = MemoryBackend(0x11, writer, timeout=1.0)
 
