@@ -97,9 +97,9 @@ is `data[1:]`.
 | Module traffic | else                                                  | Look up the module, look up the `Message` class in `commandRegistry`, populate it, and `await module.on_message(msg)`. |
 
 For normal module traffic the lookup is
-`commandRegistry.get_command(command_value, module_type)`. This only works
-because concrete `Message` subclasses register themselves at import time via the
-`@register` decorator (`velbusaio/command_registry.py`).
+`commandRegistry.get_command(command_value, module_type)`. The bindings come
+from the module spec's `CommandToClass`, registered in `Module.initialize`; see
+[message-registry.md](./message-registry.md).
 
 Certain info commands (`0xF0`, `0xF1`, `0xF2`, `0xFB`, `0xFE`, `0xCC` — names and
 memory data) additionally bump `_scan_delay_msec` so the scanner waits for
@@ -107,7 +107,7 @@ in-flight load traffic.
 
 ### E. Module → channel/property updates
 
-`velbusaio/module.py`, `Module.on_message`:
+`velbusaio/module_handlers/dispatch.py`, `Module.on_message`:
 
 1. Compute the sub-address channel offset for the message.
 2. Look up `type(message)` in `_message_handlers` (built by
@@ -116,32 +116,32 @@ in-flight load traffic.
    `_got_status` event.
 
 Handlers call `_update_channel` or `_update_property`, which delegate to
-`Channel.update` / `Property.update` (`velbusaio/channels.py`,
-`velbusaio/properties.py`). `update` only writes attributes that actually
+`Channel.update` / `Property.update` (`velbusaio/baseItem.py`). `update` only writes attributes that actually
 changed and then calls `status_update`, invoking every registered callback (for
 example, the Home Assistant integration).
 
 ## Outbound (for contrast)
 
-Sending is the mirror image and is serialized through a background writer task:
+Sending is the mirror image. On a raw bus it is serialized through the backend's
+background writer task (for `manager://` see [manager.md](./manager.md)):
 
 ```mermaid
 flowchart LR
     A["caller / Channel writer"] --> B["Velbus.send(Message)"]
     B --> C["Message -> RawMessage"]
-    C --> D["VelbusProtocol._send_queue"]
+    C --> D["RawBusBackend._send_queue"]
     D --> E["writer task<br/>pacing = SLEEP_TIME (60 ms)"]
-    E --> F[transport]
+    E --> F["VelbusProtocol.write_message"]
 ```
 
 ## Key references
 
-| Topic               | Location                                                                                  |
-| ------------------- | ----------------------------------------------------------------------------------------- |
-| Framing             | `velbusaio/protocol.py` — `buffer_updated`, `data_received`, `_process_message`           |
-| Parse               | `velbusaio/raw_message.py` — `create`, `_parse`                                           |
-| Controller hand-off | `velbusaio/controller.py` — `_on_message_received`                                        |
-| Dispatch            | `velbusaio/handler.py` — `handle`                                                         |
-| Module update       | `velbusaio/module.py` — `on_message`, `_build_message_handlers`                           |
-| Channel update      | `velbusaio/channels.py` — `Channel.update`; `velbusaio/properties.py` — `Property.update` |
-| Registry            | `velbusaio/command_registry.py` — `CommandRegistry`, `commandRegistry`, `register`        |
+| Topic               | Location                                                                                               |
+| ------------------- | ------------------------------------------------------------------------------------------------------ |
+| Framing             | `velbusaio/protocol.py` — `buffer_updated`, `data_received`, `_process_message`                        |
+| Parse               | `velbusaio/raw_message.py` — `create`, `_parse`                                                        |
+| Controller hand-off | `velbusaio/controller.py` — `_on_message_received`                                                     |
+| Dispatch            | `velbusaio/handler.py` — `handle`                                                                      |
+| Module update       | `velbusaio/module_handlers/` — `on_message` (`dispatch.py`), `_build_message_handlers` (`__init__.py`) |
+| Channel update      | `velbusaio/baseItem.py` — `update`                                                                     |
+| Registry            | `velbusaio/command_registry.py` — `CommandRegistry`, `commandRegistry`, `register`                     |

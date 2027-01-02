@@ -59,7 +59,7 @@ Requirements for config-page writes:
 ## Code anchors
 
 - `ConfigParameter.entity` — `velbusaio/config.py` (`False` = panel-only)
-- Memory writes — `velbusaio/memory.py`, `module.set_channel_name_persistent`, `actions.py`
+- Memory writes — `velbusaio/memory.py`, `module.set_channel_name_persistent`, `actions/`
 - Panel schema — `velbusaio/panel_schema.py`
 - HA panel API — `homeassistant/components/velbus/websocket_api.py`
 - Frontend — `velbus-frontend` module pages / `api.js`

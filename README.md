@@ -47,5 +47,6 @@ for example `manager://192.168.1.9:4201/GWLOCAL`.
 # Development
 
 See the [contributing](https://github.com/Cereal2nd/velbus-aio/blob/master/CONTRIBUTING.md) guidelines.
+AI coding agents should start with [AGENTS.md](https://github.com/Cereal2nd/velbus-aio/blob/master/AGENTS.md).
 
 For more information, see the [documentation](https://github.com/Cereal2nd/velbus-aio/blob/master/docs/README.md).

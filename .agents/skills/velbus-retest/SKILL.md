@@ -1,6 +1,6 @@
 ---
 name: velbus-retest
-description: Run the live Velbus bus read_bus.py retest twice against the TLS gateway, then monitor the runs for tracebacks, errors, exceptions, and verify every found module produced a correct per-address cache json. Use when asked to retest the bus, do a local retest, re-scan modules, or validate ~/.velbuscache after a run.
+description: Run the live Velbus bus read_bus.py retest twice against a gateway, then monitor the runs for tracebacks, errors, exceptions, and verify every found module produced a correct per-address cache json. Use when asked to retest the bus, do a local retest, re-scan modules, or validate ~/.velbuscache after a run.
 disable-model-invocation: true
 ---
 
@@ -13,56 +13,38 @@ Runs the live bus scan twice and validates the output and cache.
 Copy this checklist and track progress:
 
 ```
-- [ ] Step 0: Ask the user which bus to connect to and which Python venv to use
+- [ ] Step 0: Ask the user which bus to connect to and check the venv
 - [ ] Step 1: Run both iterations (scripts/retest.sh)
 - [ ] Step 2: Validate run 1 (scripts/validate_run.py)
 - [ ] Step 3: Validate run 2 (scripts/validate_run.py)
 - [ ] Step 4: Report findings
 ```
 
-### Step 0: Ask which bus and which venv to use
+### Step 0: Ask which bus to use
 
-Before running, ask the user for **two** things — neither is hardcoded:
+**Connection string (DSN).** Ask the user which bus to test against. Supported
+formats:
 
-**1. The connection string (DSN)** to test against. Offer the default TLS gateway
-`tls://velbus.iot.home.m17.be:27015` as the recommended option. Supported formats:
-
-- `tls://host:port` — TLS gateway (default)
+- `tls://host:port` — TLS gateway
 - `tcp://host:port` or bare `host:port` — plain TCP gateway
 - `/dev/ttyACM0` (or similar) — local serial device
 - `esphome://host:port` — ESPHome bridge
 
-Pass the chosen value as the first argument to `retest.sh` (or via
-`VELBUS_CONNECT`). If the user does not care, run without an argument to use the
-default.
+Pass it as the first argument to `retest.sh` (or via `VELBUS_CONNECT`). Without
+one, the script uses `tls://localhost:27015`.
 
-**2. The Python virtualenv** to run in. Pass its root path via the `VELBUS_VENV`
-environment variable. `retest.sh`
-resolves the venv in this order and aborts (before touching anything) if none is
-usable:
-
-1. `VELBUS_VENV` — the venv root you provide
-2. `VIRTUAL_ENV` — a venv already activated in the shell
-3. `<repo>/.venv/` — a virtualenv at the repo root
-
-Ask the user for `VELBUS_VENV` unless they already have a venv activated or a
-repo-local `.venv/`.
+**Python venv.** The default is the repo's `.venv/`, created by
+`uv sync --locked --extra dev`. To use another one, set `VELBUS_VENV` to its
+root. `retest.sh` takes the first of `VELBUS_VENV`, `VIRTUAL_ENV` (an activated
+venv) and `<repo>/.venv/`, and aborts before touching anything if none is usable.
 
 ### Step 1: Run both iterations
 
-Run from the repo root, passing the connection and venv chosen in Step 0:
+Run from the repo root:
 
 ```bash
-VELBUS_VENV="/path/to/venv" skills/velbus-retest/scripts/retest.sh "tls://velbus.iot.home.m17.be:27015"
-```
-
-The connection can also be supplied via the `VELBUS_CONNECT` environment
-variable, and omitting it entirely falls back to the default TLS gateway. If a
-venv is already activated (or `<repo>/.venv/` exists) you can drop `VELBUS_VENV`:
-
-```bash
-VELBUS_VENV="/path/to/venv" skills/velbus-retest/scripts/retest.sh              # default connection
-VELBUS_VENV="/path/to/venv" VELBUS_CONNECT="tcp://192.168.1.9:27015" skills/velbus-retest/scripts/retest.sh
+.agents/skills/velbus-retest/scripts/retest.sh "tls://host:port"
+VELBUS_VENV="/path/to/venv" VELBUS_CONNECT="tcp://192.168.1.9:27015" .agents/skills/velbus-retest/scripts/retest.sh
 ```
 
 This performs, in order:
@@ -81,8 +63,8 @@ The whole thing takes ~8.5 minutes; start it with a generous `block_until_ms`
 ### Step 2 & 3: Validate each run
 
 ```bash
-"$VELBUS_VENV/bin/python" skills/velbus-retest/scripts/validate_run.py /tmp/velbus_retest/run1.log
-"$VELBUS_VENV/bin/python" skills/velbus-retest/scripts/validate_run.py /tmp/velbus_retest/run2.log
+uv run python .agents/skills/velbus-retest/scripts/validate_run.py /tmp/velbus_retest/run1.log
+uv run python .agents/skills/velbus-retest/scripts/validate_run.py /tmp/velbus_retest/run2.log
 ```
 
 The validator monitors each run for:
