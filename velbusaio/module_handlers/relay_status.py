@@ -2,19 +2,28 @@
 
 from __future__ import annotations
 
+from velbusaio.channels import ForceInhibitSupport
+from velbusaio.command_registry import commandRegistry
+from velbusaio.messages.blind_status import BlindStatusNg20Message, BlindStatusNgMessage
 from velbusaio.messages.bus_error_counter_status import BusErrorCounterStatusMessage
-from velbusaio.messages.cancel_forced_off import CancelForcedOff
-from velbusaio.messages.cancel_forced_on import CancelForcedOn
-from velbusaio.messages.cancel_inhibit import CancelInhibit
-from velbusaio.messages.forced_off import ForcedOff
-from velbusaio.messages.forced_on import ForcedOn
-from velbusaio.messages.inhibit import Inhibit
+from velbusaio.messages.dimmer_channel_status import DimmerChannelStatusMessage
+from velbusaio.messages.dimmer_module_status import DimmerModuleStatusMessage
+from velbusaio.messages.module_status_request import ModuleStatusRequestMessage
+from velbusaio.messages.override_command import OverrideCommandMessage
 from velbusaio.messages.relay_status import (
     RelayStatusMessage,
     RelayStatusMessage2,
     RelayStatusMessage3,
 )
 from velbusaio.module_handlers._updates import ChannelUpdateMixin
+
+# Status messages that tell which outputs are forced or inhibited, by command
+_OVERRIDE_STATUS_MESSAGES = {
+    0xB8: (DimmerChannelStatusMessage,),
+    0xEC: (BlindStatusNgMessage, BlindStatusNg20Message),
+    0xEE: (DimmerModuleStatusMessage,),
+    0xFB: (RelayStatusMessage, RelayStatusMessage3),
+}
 
 
 class RelayStatusHandlersMixin(ChannelUpdateMixin):
@@ -32,9 +41,7 @@ class RelayStatusHandlersMixin(ChannelUpdateMixin):
         )
         await self._update_property("bus_error_off", {"cur": message.bus_off_counter})
 
-    async def _handle_relay_status(
-        self, message: RelayStatusMessage | RelayStatusMessage2
-    ) -> None:
+    async def _handle_relay_status(self, message: RelayStatusMessage) -> None:
         """Handle relay status messages."""
         await self._update_channel(
             message.channel,
@@ -42,9 +49,14 @@ class RelayStatusHandlersMixin(ChannelUpdateMixin):
                 "on": message.is_on(),
                 "inhibit": message.is_inhibited(),
                 "forced_on": message.is_forced_on(),
+                "forced_off": message.is_disabled(),
                 "disabled": message.is_disabled(),
             },
         )
+
+    async def _handle_relay_status2(self, message: RelayStatusMessage2) -> None:
+        """Handle relay status 2 messages, which do not report overrides."""
+        await self._update_channel(message.channel, {"on": message.is_on()})
 
     async def _handle_relay_status3(self, message: RelayStatusMessage3) -> None:
         """Handle relay status 3 messages."""
@@ -60,32 +72,33 @@ class RelayStatusHandlersMixin(ChannelUpdateMixin):
                 },
             )
 
-    async def _handle_forced_on(self, message: ForcedOn) -> None:
-        """Handle forced on messages."""
-        await self._update_channel(
-            message.channel,
-            {"forced_on": True, "forced_off": False, "inhibit": False},
-        )
+    async def handle_override_command(self, message: OverrideCommandMessage) -> None:
+        """Follow a forced or inhibit command, ours or from another controller.
 
-    async def _handle_forced_off(self, message: ForcedOff) -> None:
-        """Handle forced off messages."""
-        await self._update_channel(
-            message.channel,
-            {"forced_on": False, "forced_off": True, "inhibit": False},
-        )
+        A module can refuse it, so ask for its status. Only if that status says nothing
+        about overrides, assume that the module did what its manual promises.
+        """
+        if message.address != self._address:
+            return  # the other addresses of a module only have push buttons
+        outputs = [
+            channel
+            for channel in self._channels.values()
+            if isinstance(channel, ForceInhibitSupport)
+            and message.addresses(channel.get_channel_number())
+        ]
+        if not outputs:
+            return
+        if self._reports_overrides():
+            request = ModuleStatusRequestMessage(self._address)
+            request.channels = [channel.get_channel_number() for channel in outputs]
+            await self._writer(request)
+            return
+        for channel in outputs:
+            await channel.update(channel.assumed_override(message))
 
-    async def _handle_inhibit(self, message: Inhibit) -> None:
-        """Handle inhibit messages."""
-        await self._update_channel(
-            message.channel,
-            {"forced_on": False, "forced_off": False, "inhibit": True},
-        )
-
-    async def _handle_cancel_forced(
-        self, message: CancelForcedOn | CancelForcedOff | CancelInhibit
-    ) -> None:
-        """Handle cancel forced/inhibit messages."""
-        await self._update_channel(
-            message.channel,
-            {"forced_on": False, "forced_off": False, "inhibit": False},
+    def _reports_overrides(self) -> bool:
+        """Return whether the status of this module tells which outputs are overridden."""
+        return any(
+            commandRegistry.get_command(code, self._type) in messages
+            for code, messages in _OVERRIDE_STATUS_MESSAGES.items()
         )

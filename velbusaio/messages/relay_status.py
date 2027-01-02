@@ -14,6 +14,7 @@ from velbusaio.message_fields import (
 )
 
 COMMAND_CODE = 0xFB
+CHANNEL_SETTING_MASK = 0x03  # other bits have an unrelated meaning
 CHANNEL_NORMAL = 0x00
 CHANNEL_INHIBITED = 0x01
 CHANNEL_FORCED_ON = 0x02
@@ -36,19 +37,19 @@ class RelayChannelStatusMixin:
 
     def is_normal(self) -> bool:
         """:return: bool"""
-        return self.disable_inhibit_forced == CHANNEL_NORMAL
+        return self.disable_inhibit_forced & CHANNEL_SETTING_MASK == CHANNEL_NORMAL
 
     def is_inhibited(self) -> bool:
         """:return: bool"""
-        return self.disable_inhibit_forced == CHANNEL_INHIBITED
+        return self.disable_inhibit_forced & CHANNEL_SETTING_MASK == CHANNEL_INHIBITED
 
     def is_forced_on(self) -> bool:
         """:return: bool"""
-        return self.disable_inhibit_forced == CHANNEL_FORCED_ON
+        return self.disable_inhibit_forced & CHANNEL_SETTING_MASK == CHANNEL_FORCED_ON
 
     def is_disabled(self) -> bool:
         """:return: bool"""
-        return self.disable_inhibit_forced == CHANNEL_DISABLED
+        return self.disable_inhibit_forced & CHANNEL_SETTING_MASK == CHANNEL_DISABLED
 
     def is_on(self) -> bool:
         """:return: bool"""
@@ -75,7 +76,11 @@ class RelayStatusMessage(RelayChannelStatusMixin, DeclarativeMessage):
 
 @register(COMMAND_CODE)
 class RelayStatusMessage2(RelayStatusMessage):
-    """Relay Status Message."""
+    """Relay Status Message of the VMB4RY.
+
+    Its second byte is the timer mode, so it does not tell whether a relay is forced
+    or inhibited.
+    """
 
     def is_on(self) -> bool:
         """:return: bool"""

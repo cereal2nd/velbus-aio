@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from velbusaio.channels import Dimmer
 from velbusaio.messages.blind_status import (
+    BLIND_FORCED_DOWN,
+    BLIND_FORCED_UP,
+    BLIND_INHIBITED,
     BlindStatusMessage,
     BlindStatusNg20Message,
     BlindStatusNgMessage,
@@ -14,6 +17,15 @@ from velbusaio.messages.dimmer_module_status import DimmerModuleStatusMessage
 from velbusaio.messages.dimmer_status import DimmerStatusMessage
 from velbusaio.messages.slider_status import SliderStatusMessage
 from velbusaio.module_handlers._updates import ChannelUpdateMixin
+
+
+def _blind_overrides(setting: int) -> dict[str, bool]:
+    """Translate the setting of a blind; for blinds "on" means up and "off" down."""
+    return {
+        "inhibit": setting in BLIND_INHIBITED,
+        "forced_on": setting == BLIND_FORCED_UP,
+        "forced_off": setting == BLIND_FORCED_DOWN,
+    }
 
 
 class DimmerBlindHandlersMixin(ChannelUpdateMixin):
@@ -30,6 +42,7 @@ class DimmerBlindHandlersMixin(ChannelUpdateMixin):
                 {
                     "inhibit": message.is_inhibited(),
                     "forced_on": message.is_forced_on(),
+                    "forced_off": message.is_disabled(),
                     "disabled": message.is_disabled(),
                 }
             )
@@ -70,7 +83,12 @@ class DimmerBlindHandlersMixin(ChannelUpdateMixin):
         """Handle blind status NG messages."""
         channel = self._translate_channel_name(message.channel)
         await self._update_channel(
-            channel, {"state": message.status, "position": message.position}
+            channel,
+            {
+                "state": message.status,
+                "position": message.position,
+                **_blind_overrides(message.setting),
+            },
         )
 
     async def _handle_blind_status_ng20(self, message: BlindStatusNg20Message) -> None:
@@ -79,7 +97,12 @@ class DimmerBlindHandlersMixin(ChannelUpdateMixin):
         for i in range(2):
             channel = self._translate_channel_name(message.channel[i])
             await self._update_channel(
-                channel, {"state": message.status[i], "position": message.position[i]}
+                channel,
+                {
+                    "state": message.status[i],
+                    "position": message.position[i],
+                    **_blind_overrides(message.setting[i]),
+                },
             )
 
     async def _handle_blind_status(self, message: BlindStatusMessage) -> None:

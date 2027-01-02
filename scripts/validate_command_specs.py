@@ -41,6 +41,9 @@ RELAY_STATUS_CLASSES = frozenset(
 DIMMER_STATUS_COMMANDS = frozenset({"EE", "B8"})
 TEMPERATURE_STATUS_COMMANDS = frozenset({"EA", "E6"})
 
+# Forced and inhibit commands, each with the command that cancels it
+OVERRIDE_COMMANDS = {"12": "13", "14": "15", "16": "17"}
+
 THERMOSTAT_ONLY_TYPES = frozenset({"Temperature", "ThermostatChannel"})
 
 CHANNEL_NAME_SETS = frozenset(
@@ -206,6 +209,12 @@ def validate_module_spec(path: Path, spec: dict, merged: dict[str, str]) -> list
         elif merged["ED"] not in MODULE_STATUS_CLASSES:
             errors.append(
                 f"{path} ({module_name}): invalid module status class {merged['ED']}"
+            )
+
+    for start, cancel in OVERRIDE_COMMANDS.items():
+        if start in merged and cancel not in merged:
+            errors.append(
+                f"{path} ({module_name}): has {start} but missing its cancel {cancel}"
             )
 
     if editable:
